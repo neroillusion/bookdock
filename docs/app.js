@@ -109,14 +109,13 @@ async function api(path, opts = {}) {
 async function boot() {
   document.documentElement.lang = LANG;
   $('#pa').textContent = T.newBooking;
-  const s = await api('/api/session');                       // «Using session tokens» check
-  if (!s.ok) throw new Error('session');
+  // Session check, plan check and data load run in parallel so the panel opens fast.
+  const [s, p, data] = await Promise.all([api('/api/session'), api('/api/admin/plan', { method: 'POST', body: '{}' }), api('/api/admin/data')]);
+  if (!s.ok || !p.ok) throw new Error('boot');
   S.shop = s.shop;
-  const p = await api('/api/admin/plan', { method: 'POST', body: '{}' });   // verified on the server
-  if (!p.ok) throw new Error('plan');
   S.plan = p.plan; S.planLabel = p.dev ? T.planDev : (p.label ? T.plan(p.label) : T.noPlan);
   if (!S.plan) return noPlan();
-  await load();
+  await load(data);
 }
 
 function noPlan() {
@@ -126,10 +125,10 @@ function noPlan() {
     <s-button variant="primary" href="https://admin.shopify.com/store/${store}/charges/${APP_HANDLE}/pricing_plans" target="_top">${T.seePlans}</s-button></s-section>`;
 }
 
-async function load() {
-  S.data = await api('/api/admin/data');
+async function load(pre) {
+  S.data = pre && pre.ok ? pre : await api('/api/admin/data');
   if (!S.data.ok) throw new Error('data');
-  if (!S.data.shop.business_type && !S.data.services.length && !S.data.staff.length) return welcome();
+  if (!(S.data.shop || {}).business_type && !S.data.services.length && !S.data.staff.length) return welcome();
   renderTabs(); render();
 }
 
@@ -284,7 +283,7 @@ async function render() {
     v.innerHTML = `<s-stack gap="base">
       <s-section heading="${T.set.block}"><s-stack gap="base"><s-paragraph>${T.set.blockText}</s-paragraph><s-stack direction="inline"><s-button variant="primary" href="${editor}" target="_top">${T.set.openEditor}</s-button></s-stack></s-stack></s-section>
       <s-section heading="${T.set.type}"><s-stack gap="base"><s-paragraph color="subdued">${T.set.typeText}</s-paragraph>
-        <s-select id="st-type" label="${T.set.type}">${['appointments', 'rentals', 'stays', 'mixed'].map(k => `<s-option value="${k}" ${d.shop.business_type === k ? 'selected' : ''}>${({ appointments: T.types.salon[0], rentals: T.types.cars[0], stays: T.types.stay[0], mixed: LANG === 'es' ? 'De todo un poco' : 'A mix of everything' })[k]}</s-option>`).join('')}</s-select>
+        <s-select id="st-type" label="${T.set.type}">${['appointments', 'rentals', 'stays', 'mixed'].map(k => `<s-option value="${k}" ${(d.shop || {}).business_type === k ? 'selected' : ''}>${({ appointments: T.types.salon[0], rentals: T.types.cars[0], stays: T.types.stay[0], mixed: LANG === 'es' ? 'De todo un poco' : 'A mix of everything' })[k]}</s-option>`).join('')}</s-select>
         <s-stack direction="inline"><s-button data-act="save-type">${T.save}</s-button></s-stack></s-stack></s-section>
       <s-section heading="${T.set.cal}"><s-paragraph color="subdued">${T.set.calText}</s-paragraph></s-section>
       <s-section heading="${T.set.plan}"><s-stack direction="inline" gap="base" alignItems="center"><s-badge tone="info">${esc(S.planLabel)}</s-badge><s-button variant="tertiary" href="https://admin.shopify.com/store/${store}/charges/${APP_HANDLE}/pricing_plans" target="_top">${T.set.managePlan}</s-button></s-stack></s-section>
