@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="shopify-api-key" content="973beaeae0c0607d6b9c57832d0ade1f">
+<title>BookDock</title>
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--mint:#52D9BC;--teal:#12A386;--ink:#0A0A0A;--soft:#F4F6F5;--line:#E2E7E5;--muted:#4A5551}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Outfit,system-ui,sans-serif;background:var(--soft);color:var(--ink)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.05em}
+  nav{display:flex;gap:6px;padding:0 24px;flex-wrap:wrap}
+  nav button{font:inherit;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px;border:0;background:transparent;cursor:pointer}
+  nav button[aria-current="page"]{background:var(--ink);color:#fff}
+  main{padding:20px 24px 40px;display:grid;gap:16px;max-width:1100px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px}
+  .card h2{margin:0 0 12px;font-size:18px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+  .row:first-of-type{border-top:0}
+  .muted{color:var(--muted);font-size:13px}
+  .pill{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#E3F8F1;color:#0B7F68}
+  input,select{font:inherit;padding:11px 12px;border-radius:12px;border:1px solid #D5DCD9;width:100%}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .btn{font:inherit;font-weight:700;padding:12px 18px;border-radius:999px;border:0;background:var(--ink);color:#fff;cursor:pointer}
+  .btn.alt{background:#fff;color:var(--ink);border:1px solid #D5DCD9}
+  .hero{background:var(--ink);color:#fff}
+  .hero b{font-size:30px;display:block}
+  .hero .muted{color:rgba(255,255,255,.7)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .kpis span{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mint)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g" x1="10" y1="10" x2="92" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5BE3C4"/><stop offset="1" stop-color="#0E9F80"/></linearGradient></defs><path d="M50 80H30A20 20 0 0 1 10 60V30A20 20 0 0 1 30 10H60A20 20 0 0 1 80 30V46" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round"/><path d="M52 66L65 80L92 50" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    bookdock
+  </div>
+  <span class="pill" id="plan">…</span>
+</header>
+<nav id="nav">
+  <button data-view="hoy" aria-current="page">Hoy</button>
+  <button data-view="servicios">Servicios</button>
+  <button data-view="equipo">Equipo</button>
+  <button data-view="ajustes">Ajustes</button>
+</nav>
+<main id="view"><div class="card">Cargando…</div></main>
+<script src="app.js?v=1"></script>
+</body>
+</html>
