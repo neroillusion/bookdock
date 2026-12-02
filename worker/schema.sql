@@ -87,3 +87,6 @@ CREATE INDEX IF NOT EXISTS bookings_staff_time ON bookings (staff_id, start_utc)
 CREATE INDEX IF NOT EXISTS bookings_shop_time ON bookings (shop, start_utc);
 CREATE INDEX IF NOT EXISTS services_shop ON services (shop);
 CREATE INDEX IF NOT EXISTS staff_shop ON staff (shop);
+
+-- All-in-one columns (same as migrations_002_all_in_one.sql; apply that file on existing databases)
+-- staff.kind, staff.details, services.pricing_unit/min_units/max_units/mode/start_min/end_min/description, shops.business_type, bookings.units
