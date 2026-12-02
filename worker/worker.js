@@ -9,7 +9,10 @@ const STATUSES = ['solicitud', 'confirmada', 'llego', 'en_servicio', 'completada
 const UNITS = ['fixed', 'hour', 'day', 'night', 'month'];
 const KINDS = ['person', 'vehicle', 'property', 'space', 'equipment'];
 const TYPES = ['appointments', 'rentals', 'stays', 'mixed'];
-const PLAN_STAFF = { gratis: 1, basico: 1, equipo: 9999, pro: 9999 };
+// Plan limits (approved Dec 2, 2026): every plan gets appointments, rentals and stays; plans differ by size.
+// total = all resources; things = vehicles, properties, spaces, equipment. Team: unlimited people, 15 things.
+const PLAN_LIMITS = { gratis: { total: 1 }, basico: { total: 3 }, equipo: { things: 15 }, pro: {} };
+const PLAN_PAID_FEATURES = p => p && p !== 'gratis';   // deposits, request mode, iCal sync
 const enc = new TextEncoder();
 
 export default {
@@ -172,8 +175,10 @@ async function adminApi(req, env, url) {
       if (!own) return json({ ok: false, error: 'not_found' }, 404);
     } else {
       const sh = await db.prepare('SELECT plan FROM shops WHERE shop = ?').bind(shop).first();
-      const n = await db.prepare('SELECT COUNT(*) AS n FROM staff WHERE shop = ? AND active = 1').bind(shop).first();
-      if (n.n >= (PLAN_STAFF[sh && sh.plan] || 1)) return json({ ok: false, error: 'plan_limit' }, 402);
+      const lim = PLAN_LIMITS[sh && sh.plan] || PLAN_LIMITS.gratis;
+      const n = await db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN COALESCE(kind, 'person') <> 'person' THEN 1 ELSE 0 END) AS things FROM staff WHERE shop = ? AND active = 1").bind(shop).first();
+      const isThing = (body.kind || 'person') !== 'person';
+      if ((lim.total != null && n.total >= lim.total) || (lim.things != null && isThing && (n.things || 0) >= lim.things)) return json({ ok: false, error: 'plan_limit', limit: lim }, 402);
     }
     const id = body.id || uid();
     const kind = KINDS.includes(body.kind) ? body.kind : 'person';
@@ -210,6 +215,8 @@ async function adminApi(req, env, url) {
     }
     const id = body.id || uid();
     const int = (v, d = null) => Number.isFinite(+v) && v !== '' && v !== null ? Math.round(+v) : d;
+    const shPlan = (await db.prepare('SELECT plan FROM shops WHERE shop = ?').bind(shop).first() || {}).plan;
+    if (!PLAN_PAID_FEATURES(shPlan)) { body.deposit_pct = 0; body.mode = 'instant'; }   // Free plan: no deposits or requests
     const vals = [String(body.name).slice(0, 120), body.category || null, body.duration_min, int(body.proc_start_min), int(body.proc_len_min), int(body.buffer_min, 0), body.price_cents, Math.min(100, Math.max(0, int(body.deposit_pct, 0))), body.deposit_variant_id || null, body.online === false ? 0 : 1,
       unit, Math.max(1, int(body.min_units, 1)), int(body.max_units), body.mode === 'request' ? 'request' : 'instant', int(body.start_min), int(body.end_min), body.description ? String(body.description).slice(0, 1000) : null];
     const cols = 'name = ?, category = ?, duration_min = ?, proc_start_min = ?, proc_len_min = ?, buffer_min = ?, price_cents = ?, deposit_pct = ?, deposit_variant_id = ?, online = ?, pricing_unit = ?, min_units = ?, max_units = ?, mode = ?, start_min = ?, end_min = ?, description = ?';
