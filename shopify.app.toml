@@ -19,6 +19,10 @@ redirect_urls = [ "https://neroillusion.github.io/bookdock/" ]
 embedded_app_direct_api_access = true
 direct_api_mode = "online"
 
+# Servidores externos que usan la extensión del tema y el panel (requisito de Shopify)
+[network_access]
+allowed_sources = [ "https://bookdock-api.divine-dust-049c.workers.dev" ]
+
 [webhooks]
 api_version = "2026-10"
 
