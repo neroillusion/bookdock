@@ -1,6 +1,6 @@
 api_version = "2026-10"
 
 [[extensions]]
-name = "BookDock · Reservas"
+name = "BookDock · Bookings"
 handle = "bookdock-booking"
 type = "theme"
