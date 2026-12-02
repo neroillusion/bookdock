@@ -1,0 +1,13 @@
+{
+  "name": "BookDock · Reservas",
+  "settings": {
+    "title": "Título",
+    "subtitle": "Subtítulo",
+    "button_label": "Texto del botón",
+    "logo": "Logo",
+    "accent": "Color principal",
+    "background": "Color de fondo",
+    "radius": "Bordes redondeados",
+    "hide_badge": "Ocultar \"Reservas por BookDock\" (planes pagos)"
+  }
+}

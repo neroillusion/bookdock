@@ -1,0 +1,13 @@
+{
+  "name": "BookDock · Bookings",
+  "settings": {
+    "title": "Title",
+    "subtitle": "Subtitle",
+    "button_label": "Button text",
+    "logo": "Logo",
+    "accent": "Main color",
+    "background": "Background color",
+    "radius": "Rounded corners",
+    "hide_badge": "Hide \"Bookings by BookDock\" (paid plans)"
+  }
+}
