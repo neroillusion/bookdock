@@ -1,0 +1,38 @@
+# BookDock · configuración de la app (Shopify CLI)
+# Respaldo antes de editar: cp shopify.app.toml shopify.app.toml.bak-$(date +%F)
+client_id = "973beaeae0c0607d6b9c57832d0ade1f"
+name = "BookDock"
+application_url = "https://neroillusion.github.io/bookdock/"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+
+[access_scopes]
+# Mínimos para el MVP: servicios como productos, depósitos en órdenes, ficha del cliente, configuración en metaobjects
+scopes = "read_products,write_products,read_orders,read_customers,read_metaobjects,write_metaobjects"
+
+[auth]
+redirect_urls = [ "https://neroillusion.github.io/bookdock/" ]
+
+[access.admin]
+embedded_app_direct_api_access = true
+direct_api_mode = "online"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "https://bookdock-api.divine-dust-049c.workers.dev/webhooks/compliance"
+
+  [[webhooks.subscriptions]]
+  topics = [ "orders/paid" ]
+  uri = "https://bookdock-api.divine-dust-049c.workers.dev/webhooks/orders-paid"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "https://bookdock-api.divine-dust-049c.workers.dev/webhooks/uninstalled"
+
+[pos]
+embedded = false
