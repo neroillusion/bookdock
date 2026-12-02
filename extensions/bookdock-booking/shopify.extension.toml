@@ -4,7 +4,3 @@ api_version = "2026-10"
 name = "BookDock · Reservas"
 handle = "bookdock-booking"
 type = "theme"
-
-# El bloque llama al Worker de BookDock para ver horas libres y crear reservas.
-[extensions.network_access]
-allowed_sources = [ "https://bookdock-api.divine-dust-049c.workers.dev" ]
