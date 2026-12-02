@@ -14,7 +14,7 @@ const I18N = {
     tabs: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', off: 'Time off', settings: 'Settings' },
     newBooking: 'New booking', loading: 'Loading…', save: 'Save', cancel: 'Cancel', edit: 'Edit', del: 'Remove', add: 'Add', none: '—',
     planDev: 'Pro · development store', plan: n => n + ' plan', noPlan: 'No plan',
-    pickTitle: 'Choose a plan to get started', pickText: 'Every plan includes appointments, rentals and stays. Free plan for 1 staff member or resource. No fee per new customer.', seePlans: 'See plans',
+    pickTitle: 'Choose a plan to get started', pickText: 'Every plan includes appointments, rentals and stays. Free: 1 resource · Basic: 3 · Team: unlimited staff + 15 vehicles, properties or spaces · Pro: unlimited. No fee per new customer.', seePlans: 'See plans',
     welcome: 'What do you want to take bookings for?', welcomeText: 'Pick one to start with an example. You can add any other type later, all in the same app.',
     types: {
       salon: ['Barbershop, salon or spa', 'Appointments with your team: haircuts, nails, facials, massages.'],
@@ -46,7 +46,7 @@ const I18N = {
     tabs: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', off: 'Días libres', settings: 'Ajustes' },
     newBooking: 'Nueva reserva', loading: 'Cargando…', save: 'Guardar', cancel: 'Cancelar', edit: 'Editar', del: 'Quitar', add: 'Añadir', none: '—',
     planDev: 'Pro · tienda de desarrollo', plan: n => 'Plan ' + n, noPlan: 'Sin plan',
-    pickTitle: 'Escoge un plan para empezar', pickText: 'Todos los planes incluyen citas, alquileres y estadías. Plan gratis para 1 empleado o recurso. Sin comisión por cliente nuevo.', seePlans: 'Ver planes',
+    pickTitle: 'Escoge un plan para empezar', pickText: 'Todos los planes incluyen citas, alquileres y estadías. Gratis: 1 recurso · Básico: 3 · Equipo: empleados ilimitados + 15 vehículos, propiedades o espacios · Pro: ilimitado. Sin comisión por cliente nuevo.', seePlans: 'Ver planes',
     welcome: '¿Para qué quieres recibir reservas?', welcomeText: 'Escoge uno para empezar con un ejemplo. Puedes añadir cualquier otro tipo después, todo en la misma app.',
     types: {
       salon: ['Barbería, salón o spa', 'Citas con tu equipo: cortes, uñas, faciales, masajes.'],
@@ -74,7 +74,7 @@ const I18N = {
     saved: 'Guardado', removed: 'Eliminado', updated: 'Reserva actualizada', failed: 'Algo salió mal. Intenta otra vez.', fail: 'No se pudo conectar con BookDock. Recarga la página.', confirmDel: '¿Quitar esto? Las reservas pasadas se quedan en tu historial.'
   }
 };
-const LANG = (() => { try { return String((window.shopify && shopify.config && shopify.config.locale) || navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en'; } catch (e) { return 'en'; } })();
+const LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'es' || q === 'en') return q; return String((window.shopify && shopify.config && shopify.config.locale) || new URLSearchParams(location.search).get('locale') || navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en'; } catch (e) { return 'en'; } })();
 const T = I18N[LANG];
 
 // Quick-start templates (one resource + one offering each)
