@@ -1,0 +1,53 @@
+{% comment %}
+  BookDock · Bloque de reservas
+  El cliente escoge servicio, empleado, día y hora. Las horas libres vienen del Worker (base de datos D1),
+  así dos clientes nunca reservan la misma hora.
+{% endcomment %}
+
+<div
+  class="bookdock"
+  id="bookdock-{{ block.id }}"
+  data-shop="{{ shop.permanent_domain }}"
+  data-api="https://bookdock-api.divine-dust-049c.workers.dev"
+  data-product="{{ product.id }}"
+  data-lang="{{ request.locale.iso_code }}"
+  style="--bd-accent: {{ block.settings.accent }}; --bd-bg: {{ block.settings.background }}; --bd-radius: {{ block.settings.radius }}px;"
+>
+  <div class="bookdock__head">
+    {% if block.settings.logo != blank %}
+      <img class="bookdock__logo" src="{{ block.settings.logo | image_url: width: 160 }}" alt="{{ shop.name | escape }}" width="80" height="80" loading="lazy">
+    {% endif %}
+    <div>
+      <p class="bookdock__title">{{ block.settings.title }}</p>
+      <p class="bookdock__subtitle">{{ block.settings.subtitle }}</p>
+    </div>
+  </div>
+
+  <div class="bookdock__body" data-bookdock-body>
+    <button type="button" class="bookdock__start" data-bookdock-start>{{ block.settings.button_label }}</button>
+  </div>
+
+  {% unless block.settings.hide_badge %}
+    <p class="bookdock__badge">{{ 'bookdock.powered' | t }}</p>
+  {% endunless %}
+</div>
+
+{{ 'bookdock.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'bookdock.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "BookDock · Reservas",
+  "target": "section",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Reserva tu cita" },
+    { "type": "text", "id": "subtitle", "label": "Subtítulo", "default": "Escoge el servicio, el día y la hora" },
+    { "type": "text", "id": "button_label", "label": "Texto del botón", "default": "Ver horas disponibles" },
+    { "type": "image_picker", "id": "logo", "label": "Logo" },
+    { "type": "color", "id": "accent", "label": "Color principal", "default": "#12A386" },
+    { "type": "color", "id": "background", "label": "Color de fondo", "default": "#FFFFFF" },
+    { "type": "range", "id": "radius", "label": "Bordes redondeados", "min": 0, "max": 28, "step": 2, "unit": "px", "default": 18 },
+    { "type": "checkbox", "id": "hide_badge", "label": "Ocultar \"Reservas por BookDock\" (planes pagos)", "default": false }
+  ]
+}
+{% endschema %}
