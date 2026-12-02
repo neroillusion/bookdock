@@ -1,0 +1,16 @@
+name = "bookdock-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bookdock"
+database_id = "60a4cfee-6282-42ab-9df2-6d46e444c5ec"
+
+[vars]
+SHOPIFY_API_KEY = "973beaeae0c0607d6b9c57832d0ade1f"
+EMAIL_FROM = "BookDock <reservas@getbookdock.com>"
+
+# Secretos (nunca en este archivo):
+#   npx wrangler secret put SHOPIFY_API_SECRET
+#   npx wrangler secret put RESEND_API_KEY   (opcional, para los emails)
