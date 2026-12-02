@@ -1,6 +1,6 @@
 // BookDock · panel embebido (GitHub Pages + App Bridge Direct API)
 const BACKEND = 'https://bookdock-api.divine-dust-049c.workers.dev';
-const APP_HANDLE = 'bookdock';                                 // PENDIENTE: confirmar handle en el Dev Dashboard
+const APP_HANDLE = 'bookdock';                                 // handle confirmado: admin.shopify.com/store/<tienda>/apps/bookdock
 const PLAN_BY_NAME = { 'Básico': 'basico', 'Basico': 'basico', 'Equipo': 'equipo', 'Pro': 'pro', 'Gratis': 'gratis' };
 const DOW = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const S = { shop: '', plan: null, data: null, view: 'hoy' };
@@ -20,12 +20,13 @@ async function gql(query, variables) {
 async function boot() {
   const s = await api('/api/session');                       // prueba «Using session tokens»
   S.shop = s.shop;
-  const r = await gql(`{ shop { name email } currentAppInstallation { activeSubscriptions { name status } } }`);
+  const r = await gql(`{ shop { name email plan { partnerDevelopment } } currentAppInstallation { activeSubscriptions { name status } } }`);
   const sub = (r.data?.currentAppInstallation?.activeSubscriptions || []).find(x => x.status === 'ACTIVE');
-  S.plan = sub ? (PLAN_BY_NAME[sub.name] || 'gratis') : null;
+  const devStore = !!r.data?.shop?.plan?.partnerDevelopment;   // tiendas de desarrollo: gratis para partners (plan Pro)
+  S.plan = sub ? (PLAN_BY_NAME[sub.name] || 'gratis') : (devStore ? 'pro' : null);
   if (!S.plan) return noPlan();
   await api('/api/admin/plan', { method: 'POST', body: JSON.stringify({ plan: S.plan, name: r.data.shop.name, email: r.data.shop.email }) });
-  $('#plan').textContent = 'Plan ' + sub.name;
+  $('#plan').textContent = sub ? 'Plan ' + sub.name : 'Plan Pro · tienda de desarrollo';
   await load();
 }
 
