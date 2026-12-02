@@ -144,10 +144,15 @@ async function adminApi(req, env, url) {
   }
   if (p === '/api/admin/plan' && m === 'POST') {
     // The plan is verified server-side (token exchange + Admin API); the panel's claim is ignored.
+    // Cached for 6 hours so the panel opens fast; billing changes also clear the cache on the next check.
+    await db.prepare('INSERT INTO shops (shop) VALUES (?) ON CONFLICT(shop) DO UPDATE SET uninstalled_at = NULL').bind(shop).run();
+    const c = await db.prepare("SELECT plan, plan_label, plan_dev FROM shops WHERE shop = ? AND plan_checked_at > datetime('now', '-6 hours')").bind(shop).first();
+    if (c && !body.force) return json({ ok: true, plan: c.plan_label === '__none__' ? null : c.plan, label: c.plan_label === '__none__' ? null : c.plan_label, dev: !!c.plan_dev, cached: true });
     const idToken = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/, '');
     const v = await verifyPlan(env, shop, idToken);
     if (!v) return json({ ok: false, error: 'plan_check_failed' }, 502);
-    await db.prepare('UPDATE shops SET plan = ?, name = COALESCE(?, name), email = COALESCE(?, email) WHERE shop = ?').bind(v.plan || 'gratis', v.name || null, v.email || null, shop).run();
+    await db.prepare("UPDATE shops SET plan = ?, plan_label = ?, plan_dev = ?, plan_checked_at = datetime('now'), name = COALESCE(?, name), email = COALESCE(?, email) WHERE shop = ?")
+      .bind(v.plan || 'gratis', v.plan ? (v.label || '') : '__none__', v.dev ? 1 : 0, v.name || null, v.email || null, shop).run();
     return json({ ok: true, plan: v.plan, label: v.label, dev: v.dev });
   }
   if (p === '/api/admin/data' && m === 'GET') {
