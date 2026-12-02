@@ -14,9 +14,9 @@ export default {
     const p = url.pathname;
     try {
       if (req.method === 'OPTIONS') return cors(new Response(null, { status: 204 }));
-      if (p === '/webhooks/compliance') return compliance(req, env);
-      if (p === '/webhooks/orders-paid') return ordersPaid(req, env);
-      if (p === '/webhooks/uninstalled') return uninstalled(req, env);
+      if (p === '/webhooks/compliance') return await compliance(req, env);
+      if (p === '/webhooks/orders-paid') return await ordersPaid(req, env);
+      if (p === '/webhooks/uninstalled') return await uninstalled(req, env);
       if (p.startsWith('/api/public/')) return cors(await publicApi(req, env, url));
       if (p === '/api/session' || p.startsWith('/api/admin/')) return cors(await adminApi(req, env, url));
       if (p === '/support' || p === '/privacy') return new Response(PAGES[p.slice(1)], { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -45,6 +45,7 @@ function safeEq(a, b) { if (a.length !== b.length) return false; let r = 0; for 
 async function verifyWebhook(req, env) {
   const body = await req.text();
   const sig = req.headers.get('X-Shopify-Hmac-Sha256') || '';
+  if (!env.SHOPIFY_API_SECRET || !sig) return { ok: false, body };
   const ok = safeEq(b64(await hmac(env.SHOPIFY_API_SECRET, body)), sig);
   return { ok, body, shop: req.headers.get('X-Shopify-Shop-Domain'), topic: req.headers.get('X-Shopify-Topic') };
 }
