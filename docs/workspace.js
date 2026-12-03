@@ -867,12 +867,30 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 (function () {
   const MORE = LANG === 'es' ? 'Más' : 'More';
   const _rt = renderTabs;
+  const ICO_P = {
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    today: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    list: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    bookings: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    timeline: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',
+    occupancy: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',
+    week: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',
+    offers: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    resources: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-3-5.2"/>',
+    clients: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    off: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    calendars: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
+    settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    requests: '<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5"/>',
+    leases: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>'
+  };
+  const ico = k => ICO_P[k] ? `<svg class="bd-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICO_P[k]}</svg>` : '';
   renderTabs = function () {
     _rt();
     const host = $('#tabs');
     if (!host.querySelector('.bd-menu')) return;
     const w = curWs();
-    host.innerHTML = `<div class="bd-tabs" role="tablist" aria-label="BookDock">${WS_MENU[w].map(k => `<button type="button" role="tab" class="bd-tab" data-act="tab" data-k="${k}" aria-selected="${S.view === k}">${esc(mLabel(w, k))}</button>`).join('')}<div class="bd-more" hidden><button type="button" class="bd-tab bd-more-btn" data-more aria-haspopup="menu" aria-expanded="false">${MORE}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bd-more-menu" role="menu" hidden></div></div><button type="button" class="bd-tab bd-lang" data-lang aria-label="Language · Idioma" title="Language · Idioma"><span class="${LANG === 'en' ? 'on' : ''}">EN</span><span class="${LANG === 'es' ? 'on' : ''}">ES</span></button></div>`;
+    host.innerHTML = `<div class="bd-tabs" role="tablist" aria-label="BookDock">${WS_MENU[w].map(k => `<button type="button" role="tab" class="bd-tab" data-act="tab" data-k="${k}" aria-selected="${S.view === k}">${ico(k)}<span>${esc(mLabel(w, k))}</span></button>`).join('')}<div class="bd-more" hidden><button type="button" class="bd-tab bd-more-btn" data-more aria-haspopup="menu" aria-expanded="false">${MORE}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bd-more-menu" role="menu" hidden></div></div><button type="button" class="bd-tab bd-lang" data-lang aria-label="Language · Idioma" title="Language · Idioma"><span class="${LANG === 'en' ? 'on' : ''}">EN</span><span class="${LANG === 'es' ? 'on' : ''}">ES</span></button></div>`;
     fitTabs();
   };
   function fitTabs() {
@@ -885,7 +903,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     more.hidden = false;
     const active = tabs.find(t => t.getAttribute('aria-selected') === 'true'), out = [];
     for (let i = tabs.length - 1; i >= 0 && !fits(); i--) { if (tabs[i] === active) continue; tabs[i].hidden = true; out.unshift(tabs[i]); }
-    menu.innerHTML = out.map(t => `<button type="button" role="menuitem" class="bd-more-item" data-act="tab" data-k="${t.dataset.k}">${esc(t.textContent)}</button>`).join('');
+    menu.innerHTML = out.map(t => `<button type="button" role="menuitem" class="bd-more-item" data-act="tab" data-k="${t.dataset.k}">${t.innerHTML}</button>`).join('');
   }
   let raf = 0;
   const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitTabs); };
@@ -1056,9 +1074,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   const blockDone = () => { try { return localStorage.getItem(blockKey()) === '1'; } catch (e) { return false; } };
 
   VIEWS.home = async (w, v) => {
-    const d = S.data, sh = d.shop || {}, now = new Date(), t0 = dStart(now);
+    const d = wsData(w), sh = S.data.shop || {}, now = new Date(), t0 = dStart(now);
     const m0 = new Date(now.getFullYear(), now.getMonth(), 1), m1 = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const [upc, month] = await Promise.all([bookings(t0, addD(t0, 60)), bookings(m0, m1)]);
+    const [upc, month] = await Promise.all([wsBookings(w, t0, addD(t0, 60)), wsBookings(w, m0, m1)]);
     const L = upc.filter(live), soon = L.filter(b => fromSql(b.end_utc) >= now).sort((a, b) => fromSql(a.start_utc) - fromSql(b.start_utc));
     const todayN = L.filter(b => { const a = fromSql(b.start_utc); return a >= t0 && a < addD(t0, 1); }).length;
     const weekN = L.filter(b => { const a = fromSql(b.start_utc); return a >= t0 && a < addD(t0, 7) && b.status !== 'solicitud'; }).length;
@@ -1097,10 +1115,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
         ${soon.length ? `<s-stack direction="inline"><s-button variant="tertiary" data-act="tab" data-k="${listTab}">${H.seeAll}</s-button></s-stack>` : ''}
       </s-stack></s-section>
       <s-section heading="${H.quick}"><s-stack direction="inline" gap="small-200">
-        <s-button variant="primary" data-act="new-booking">${esc(WSL.pa[w] || T.newBooking)}</s-button>
-        <s-button href="${storeUrl()}" target="_blank">${H.store}</s-button>
-        <s-button data-act="tab" data-k="settings">${H.notify}</s-button>
-        <s-button data-act="tab" data-k="calendars">${H.cal}</s-button>
+        <s-button variant="primary" icon="plus" data-act="new-booking">${esc(WSL.pa[w] || T.newBooking)}</s-button>
+        <s-button icon="store" href="${storeUrl()}" target="_blank">${H.store}</s-button>
+        <s-button icon="email" data-act="tab" data-k="settings">${H.notify}</s-button>
+        <s-button icon="calendar" data-act="tab" data-k="calendars">${H.cal}</s-button>
       </s-stack></s-section>
     </s-stack>`;
   };
@@ -1135,7 +1153,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     const paid = b.paid_cents || 0, due = Math.max(0, b.price_cents - paid);
     box.insertAdjacentHTML('beforeend', `<div class="bd-pay" id="bd-pay-${b.id}">
       <s-stack direction="inline" gap="small-200" alignItems="center"><s-badge tone="${due ? (paid ? 'info' : 'warning') : 'success'}">${due ? (paid ? P.partly(money(paid), money(due)) : P.due(money(due))) : '✓ ' + P.paid}</s-badge></s-stack>
-      ${due ? `<s-stack direction="inline" gap="small-200"><s-button data-pay="make" data-id="${b.id}">${P.link}</s-button>${b.customer_email ? `<s-button data-pay="send" data-id="${b.id}">${P.send}</s-button>` : ''}</s-stack>
+      ${due ? `<s-stack direction="inline" gap="small-200"><s-button icon="link" data-pay="make" data-id="${b.id}">${P.link}</s-button>${b.customer_email ? `<s-button icon="email" data-pay="send" data-id="${b.id}">${P.send}</s-button>` : ''}</s-stack>
       <div class="bd-pay-out"></div><s-text color="subdued">${P.pos}</s-text>` : ''}</div>`);
     el._bk = b;
   };
@@ -1171,6 +1189,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-tabs{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:4px;background:#fff;border:1px solid #e3e3e3;border-radius:12px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
   .bd-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:13px;font-weight:600;line-height:1;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#4a4a4a;cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;transition:background .12s,color .12s}
   .bd-tab:hover{background:#f1f1f1;color:#0A0A0A}
+  .bd-ico{flex:0 0 auto;opacity:.85}.bd-tab[aria-selected=true] .bd-ico{opacity:1;color:#52D9BC}.bd-more-item{display:flex;align-items:center;gap:8px}
   .bd-tab[aria-selected=true]{background:#0A0A0A;color:#fff}
   .bd-tab:focus-visible,.bd-more-item:focus-visible{outline:2px solid #12A386;outline-offset:1px}
   .bd-more{position:relative;margin-left:auto;flex:0 0 auto}
@@ -1204,7 +1223,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-col{background:#fff;border:1px solid #e3e3e3}
   .bd-occ-wrap,.bd-sched{background:#fff}
   @media (max-width:600px){
-    .bd-tab{padding:0 9px;font-size:12.5px}.bd-tabs{gap:0}.bd-lang{margin-left:2px}.bd-lang span{padding:5px 6px}
+    .bd-tab .bd-ico{display:none}.bd-tab{padding:0 9px;font-size:12.5px}.bd-tabs{gap:0}.bd-lang{margin-left:2px}.bd-lang span{padding:5px 6px}
     .bd-occ-name{min-width:96px;max-width:118px;padding:6px 8px!important;font-size:11.5px}
     .bd-occ-t{min-width:560px}
     .bd-occ-t th{min-width:26px}
