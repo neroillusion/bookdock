@@ -888,7 +888,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
   #view{transition:opacity .15s ease}
   #view.bd-busy{opacity:.55;pointer-events:none}
-  #tabs{position:sticky;top:0;z-index:30;background:#F1F1F1;margin:0 -2px;padding:6px 2px 0}
+  html,body{overflow-x:clip;max-width:100%}
+  #tabs{position:sticky;top:0;z-index:30;background:#F1F1F1;padding-top:6px;min-width:0;max-width:100%}
+  #tabs .bd-menu{max-width:100%;min-width:0}
+  #view{min-width:0;max-width:100%}
   .bd-menu{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;padding-bottom:10px;
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%);
             mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%)}
