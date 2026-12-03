@@ -1107,6 +1107,57 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   document.addEventListener('click', e => { if (e.target.closest('[data-act="home-block"]')) { try { localStorage.setItem(blockKey(), '1'); } catch (err) {} } });
 })();
 
+// 6) Payments in every booking: what is paid and what is due, plus a Shopify payment link (online)
+//    that BookDock can email from the merchant's own store, or that they share by WhatsApp / text.
+(function () {
+  const es = LANG === 'es';
+  const P = es ? {
+    paid: 'Pagada', partly: (p, d) => `Pagó ${p} · falta ${d}`, due: d => `Por cobrar ${d}`,
+    link: 'Crear link de pago', send: 'Enviar link por email', sending: 'Creando…', copy: 'Copiar', wa: 'WhatsApp', sms: 'Texto',
+    made: 'Link de pago listo. El cliente paga en línea y la reserva se marca pagada sola.', sent: 'Shopify le envió el link por email desde tu tienda.', copied: 'Link copiado',
+    msg: (n, biz, l) => `Hola ${n}, aquí tienes el link para pagar tu reserva en ${biz}: ${l}`,
+    err: { token: 'Vuelve a abrir BookDock e inténtalo otra vez.', permission: 'Tu usuario no tiene permiso para crear pedidos preliminares (draft orders) en Shopify.', email: 'Este cliente no tiene un email válido.', amount: 'No hay nada por cobrar.', shopify: 'Shopify no pudo crear el link. Si acabas de actualizar BookDock, acepta los permisos nuevos y prueba otra vez.' },
+    pos: 'En la caja, cóbralo desde el botón de BookDock en el POS.'
+  } : {
+    paid: 'Paid', partly: (p, d) => `Paid ${p} · ${d} left`, due: d => `${d} to collect`,
+    link: 'Create payment link', send: 'Email payment link', sending: 'Creating…', copy: 'Copy', wa: 'WhatsApp', sms: 'Text',
+    made: 'Payment link ready. The customer pays online and the booking is marked paid automatically.', sent: 'Shopify emailed the link from your store.', copied: 'Link copied',
+    msg: (n, biz, l) => `Hi ${n}, here is the link to pay for your booking at ${biz}: ${l}`,
+    err: { token: 'Reopen BookDock and try again.', permission: "Your user can't create draft orders in Shopify.", email: "This customer doesn't have a valid email.", amount: 'There is nothing to collect.', shopify: "Shopify couldn't create the link. If you just updated BookDock, approve the new permissions and try again." },
+    pos: 'At the counter, charge it from the BookDock tile in POS.'
+  };
+  const digits = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10) d = '1' + d; return d.length >= 11 ? d : ''; };
+  const _sd = showDetail;
+  showDetail = function (b) {
+    _sd(b);
+    const el = document.getElementById('bd-detail'); if (!el || !b) return;
+    const box = el.querySelector('s-stack'); if (!box || !b.price_cents) return;
+    const paid = b.paid_cents || 0, due = Math.max(0, b.price_cents - paid);
+    box.insertAdjacentHTML('beforeend', `<div class="bd-pay" id="bd-pay-${b.id}">
+      <s-stack direction="inline" gap="small-200" alignItems="center"><s-badge tone="${due ? (paid ? 'info' : 'warning') : 'success'}">${due ? (paid ? P.partly(money(paid), money(due)) : P.due(money(due))) : '✓ ' + P.paid}</s-badge></s-stack>
+      ${due ? `<s-stack direction="inline" gap="small-200"><s-button data-pay="make" data-id="${b.id}">${P.link}</s-button>${b.customer_email ? `<s-button data-pay="send" data-id="${b.id}">${P.send}</s-button>` : ''}</s-stack>
+      <div class="bd-pay-out"></div><s-text color="subdued">${P.pos}</s-text>` : ''}</div>`);
+    el._bk = b;
+  };
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-pay]'); if (!btn) return;
+    const wrap = btn.closest('.bd-pay'), out = wrap && wrap.querySelector('.bd-pay-out'), b = (document.getElementById('bd-detail') || {})._bk;
+    if (!out || !b) return;
+    if (btn.dataset.pay === 'copy') { try { await navigator.clipboard.writeText(btn.dataset.url); toast(P.copied); } catch (err) { const i = out.querySelector('input'); if (i) { i.focus(); i.select(); } } return; }
+    const send = btn.dataset.pay === 'send';
+    wrap.querySelectorAll('[data-pay]').forEach(x => x.setAttribute('disabled', ''));
+    out.innerHTML = `<s-text color="subdued">${P.sending}</s-text>`;
+    const r = await api('/api/admin/pay', { method: 'POST', body: JSON.stringify({ id: b.id, kind: 'balance', send }) });
+    wrap.querySelectorAll('[data-pay]').forEach(x => x.removeAttribute('disabled'));
+    if (!r.ok) { out.innerHTML = `<s-banner tone="critical">${P.err[r.error] || P.err.shopify}</s-banner>`; return; }
+    const biz = (S.data && S.data.shop && S.data.shop.name) || bizName() || 'BookDock', t = P.msg(b.customer_name || '', biz, r.url), ph = digits(b.customer_phone);
+    out.innerHTML = `<s-stack gap="small-200"><s-banner tone="success">${r.sent ? P.sent : P.made}</s-banner>
+      <input class="bd-link-out" readonly value="${esc(r.url)}" onclick="this.select()">
+      <s-stack direction="inline" gap="small-200"><s-button data-pay="copy" data-url="${esc(r.url)}">${P.copy}</s-button>
+      ${ph ? `<s-button href="https://wa.me/${ph}?text=${encodeURIComponent(t)}" target="_blank">${P.wa}</s-button><s-button href="sms:+${ph}?&body=${encodeURIComponent(t)}" target="_blank">${P.sms}</s-button>` : ''}</s-stack></s-stack>`;
+  });
+})();
+
 document.head.insertAdjacentHTML('beforeend', `<style>
   html,body{background:#F1F1F1}
   body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
@@ -1149,6 +1200,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-up-main span{font-size:12px;color:#616161}
   .bd-up-tag{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#E9FBF6;color:#0d7a64;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
   .bd-up-tag.is-req{background:#FFF6E5;color:#9a6a00}
+  .bd-pay{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid #f0f0f0;margin-top:2px}
   .bd-col{background:#fff;border:1px solid #e3e3e3}
   .bd-occ-wrap,.bd-sched{background:#fff}
   @media (max-width:600px){
