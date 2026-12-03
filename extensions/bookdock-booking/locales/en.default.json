@@ -1,5 +1,8 @@
 {
   "bookdock": {
-    "powered": "Bookings by BookDock"
+    "powered": "Bookings by BookDock",
+    "title": "Book online",
+    "subtitle": "Pick a time that works for you",
+    "button": "See availability"
   }
 }

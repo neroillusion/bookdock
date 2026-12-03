@@ -8,6 +8,7 @@
     "accent": "Color principal",
     "background": "Color de fondo",
     "radius": "Bordes redondeados",
-    "hide_badge": "Ocultar \"Reservas por BookDock\" (planes pagos)"
+    "hide_badge": "Ocultar \"Reservas por BookDock\" (planes pagos)",
+    "auto_info": "Déjalo vacío y BookDock lo escribe para tu tipo de negocio, en el idioma de tu tienda."
   }
 }

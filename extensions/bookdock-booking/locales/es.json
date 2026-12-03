@@ -1,5 +1,8 @@
 {
   "bookdock": {
-    "powered": "Reservas por BookDock"
+    "powered": "Reservas por BookDock",
+    "title": "Reserva en línea",
+    "subtitle": "Escoge el momento que te funcione",
+    "button": "Ver disponibilidad"
   }
 }

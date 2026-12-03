@@ -8,6 +8,7 @@
     "accent": "Main color",
     "background": "Background color",
     "radius": "Rounded corners",
-    "hide_badge": "Hide \"Bookings by BookDock\" (paid plans)"
+    "hide_badge": "Hide \"Bookings by BookDock\" (paid plans)",
+    "auto_info": "Leave empty and BookDock writes it for your type of business, in your store's language."
   }
 }
