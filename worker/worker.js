@@ -694,7 +694,7 @@ async function managePage(req, env, url) {
       const want = String(f.get('start') || ''), date = want.slice(0, 10);
       const service = await db.prepare('SELECT * FROM services WHERE id = ?').bind(b.service_id).first();
       const ok = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(want) && (await slotsFor(env, b.shop, service, [b.staff_id], localDate(fromSql(want), info.tz))).some(s => s.start === want);
-      if (ok) { const a = fromSql(want); await db.prepare('UPDATE bookings SET start_utc = ?, end_utc = ?, reminded_at = NULL WHERE id = ?').bind(sqlTime(a), sqlTime(a + len), b.id).run(); b.start_utc = sqlTime(a); msg = `${T.moved} ${hEsc(fmtWhen(a, info.tz, lang))}.`; }
+      if (ok) { const a = fromSql(want); await db.prepare('UPDATE bookings SET start_utc = ?, end_utc = ?, reminded_at = NULL WHERE id = ?').bind(sqlTime(a), sqlTime(a + len), b.id).run(); b.start_utc = sqlTime(a); msg = `${T.moved} ${hEsc(fmtWhen(a, info.tz, lang))}`; b.moved = true; }
       else msg = T.none;
       void date;
     }
@@ -705,7 +705,7 @@ async function managePage(req, env, url) {
   if (msg) body += `<div class="card ok">${msg}</div>`;
   if (open && !late) {
     const pick = url.searchParams.get('date');
-    if (url.searchParams.get('change') !== null || pick) {
+    if (!b.moved && (url.searchParams.get('change') !== null || pick)) {
       if (range) body += `<div class="card">${T.rangeNote}</div>`;
       else {
         const service = await db.prepare('SELECT * FROM services WHERE id = ?').bind(b.service_id).first();
