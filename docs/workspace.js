@@ -872,7 +872,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     const host = $('#tabs');
     if (!host.querySelector('.bd-menu')) return;
     const w = curWs();
-    host.innerHTML = `<div class="bd-tabs" role="tablist" aria-label="BookDock">${WS_MENU[w].map(k => `<button type="button" role="tab" class="bd-tab" data-act="tab" data-k="${k}" aria-selected="${S.view === k}">${esc(mLabel(w, k))}</button>`).join('')}<div class="bd-more" hidden><button type="button" class="bd-tab bd-more-btn" data-more aria-haspopup="menu" aria-expanded="false">${MORE}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bd-more-menu" role="menu" hidden></div></div></div>`;
+    host.innerHTML = `<div class="bd-tabs" role="tablist" aria-label="BookDock">${WS_MENU[w].map(k => `<button type="button" role="tab" class="bd-tab" data-act="tab" data-k="${k}" aria-selected="${S.view === k}">${esc(mLabel(w, k))}</button>`).join('')}<div class="bd-more" hidden><button type="button" class="bd-tab bd-more-btn" data-more aria-haspopup="menu" aria-expanded="false">${MORE}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bd-more-menu" role="menu" hidden></div></div><button type="button" class="bd-tab bd-lang" data-lang aria-label="Language · Idioma" title="Language · Idioma"><span class="${LANG === 'en' ? 'on' : ''}">EN</span><span class="${LANG === 'es' ? 'on' : ''}">ES</span></button></div>`;
     fitTabs();
   };
   function fitTabs() {
@@ -899,6 +899,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     if (!e.target.closest('.bd-more-menu')) close();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  // EN / ES switch, remembered on this device. The whole panel reloads in the new language.
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-lang]')) return;
+    try { localStorage.setItem('bd-lang', LANG === 'es' ? 'en' : 'es'); } catch (err) {}
+    const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.toString());
+  });
 })();
 
 // 4) Customer notifications, free: each business sends from its OWN email (app password), and can always
@@ -1019,6 +1025,88 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   };
 })();
 
+// 5) Home: first tab for every business. Greeting, numbers, what's next, quick actions and a setup checklist.
+(function () {
+  const es = LANG === 'es';
+  const H = es ? {
+    tab: 'Inicio', morning: 'Buenos días', afternoon: 'Buenas tardes', evening: 'Buenas noches',
+    kToday: { appt: 'Citas hoy', other: 'Reservas hoy' }, kWeek: 'Próximos 7 días', kMonth: 'Ingresos del mes', kReq: 'Solicitudes por revisar', kConf: 'Confirmadas por el cliente',
+    next: 'Lo próximo', nextEmpty: 'No hay reservas próximas. Cuando tus clientes reserven en tu tienda, salen aquí.', seeAll: 'Ver todas',
+    quick: 'Accesos rápidos', store: 'Abrir mi tienda', notify: 'Avisos a clientes', cal: 'Calendarios',
+    setup: 'Deja tu cuenta lista', of: (a, b) => `${a} de ${b} listos`, go: 'Hacer',
+    steps: { offers: 'Añade tus servicios o tarifas', resources: 'Añade tu equipo o tus recursos', block: 'Pon las reservas en tu tienda', email: 'Conecta tu email para los avisos (gratis)', calendars: 'Conecta tu calendario' },
+    done: 'Listo', today: 'hoy', tomorrow: 'mañana'
+  } : {
+    tab: 'Home', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening',
+    kToday: { appt: 'Appointments today', other: 'Bookings today' }, kWeek: 'Next 7 days', kMonth: 'Revenue this month', kReq: 'Requests to review', kConf: 'Confirmed by clients',
+    next: 'Coming up', nextEmpty: 'No upcoming bookings. When customers book on your store, they show up here.', seeAll: 'See all',
+    quick: 'Quick actions', store: 'Open my store', notify: 'Customer notifications', cal: 'Calendars',
+    setup: 'Get your account ready', of: (a, b) => `${a} of ${b} done`, go: 'Do it',
+    steps: { offers: 'Add your services or rates', resources: 'Add your team or resources', block: 'Show bookings on your store', email: 'Connect your email for notifications (free)', calendars: 'Connect your calendar' },
+    done: 'Done', today: 'today', tomorrow: 'tomorrow'
+  };
+  // Home first in every business menu
+  Object.keys(WS_MENU).forEach(w => { if (!WS_MENU[w].includes('home')) WS_MENU[w].unshift('home'); });
+  WSL.menu.common.home = H.tab;
+  if (T.tabs) T.tabs.home = H.tab;
+
+  const storeUrl = () => 'https://' + S.shop;
+  const editorUrl = () => `https://admin.shopify.com/store/${S.shop.replace('.myshopify.com', '')}/themes/current/editor?template=index&addAppBlockId=${CLIENT_ID}/booking&target=newAppsSection`;
+  const blockKey = () => 'bd-block:' + S.shop;
+  const blockDone = () => { try { return localStorage.getItem(blockKey()) === '1'; } catch (e) { return false; } };
+
+  VIEWS.home = async (w, v) => {
+    const d = S.data, sh = d.shop || {}, now = new Date(), t0 = dStart(now);
+    const m0 = new Date(now.getFullYear(), now.getMonth(), 1), m1 = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const [upc, month] = await Promise.all([bookings(t0, addD(t0, 60)), bookings(m0, m1)]);
+    const L = upc.filter(live), soon = L.filter(b => fromSql(b.end_utc) >= now).sort((a, b) => fromSql(a.start_utc) - fromSql(b.start_utc));
+    const todayN = L.filter(b => { const a = fromSql(b.start_utc); return a >= t0 && a < addD(t0, 1); }).length;
+    const weekN = L.filter(b => { const a = fromSql(b.start_utc); return a >= t0 && a < addD(t0, 7) && b.status !== 'solicitud'; }).length;
+    const reqN = L.filter(b => b.status === 'solicitud').length;
+    const confN = L.filter(b => b.confirmed_at && fromSql(b.start_utc) >= now).length;
+    const rev = month.filter(b => live(b) && b.status !== 'solicitud').reduce((s, b) => s + (b.price_cents || 0), 0);
+    const hr = now.getHours(), hi = hr < 12 ? H.morning : hr < 18 ? H.afternoon : H.evening;
+    const name = sh.name || bizName() || 'BookDock';
+    const dayLabel = a => { const x = dStart(a); return x.getTime() === t0.getTime() ? H.today : x.getTime() === addD(t0, 1).getTime() ? H.tomorrow : fD(a); };
+    const listTab = WS_MENU[w].includes('list') ? 'list' : WS_MENU[w].includes('requests') ? 'requests' : WS_MENU[w][1];
+
+    const steps = [
+      ['offers', d.services.length > 0, `data-act="tab" data-k="offers"`],
+      ['resources', d.staff.length > 0, `data-act="tab" data-k="resources"`],
+      ['block', blockDone() || L.length > 0, `data-act="home-block" href="${editorUrl()}" target="_top"`],
+      ['email', !!sh.smtp_email, `data-act="tab" data-k="settings"`],
+      ['calendars', d.staff.some(r => r.ical_import_url), `data-act="tab" data-k="calendars"`]
+    ];
+    const doneN = steps.filter(x => x[1]).length;
+
+    v.innerHTML = `<s-stack gap="base">
+      <s-section><s-stack gap="small-200"><s-heading>${esc(hi)}, ${esc(name)}</s-heading>
+        <s-text color="subdued">${now.toLocaleDateString(T.loc, { weekday: 'long', month: 'long', day: 'numeric' })} · ${esc(bizName())}</s-text></s-stack></s-section>
+      ${kpis([kpi(H.kToday[w] || H.kToday.other, todayN), kpi(H.kWeek, weekN), kpi(H.kMonth, money(rev)), reqN ? kpi(H.kReq, reqN) : kpi(H.kConf, confN)])}
+      ${doneN < steps.length ? `<s-section heading="${H.setup}"><s-stack gap="small-200">
+        <div class="bd-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${doneN}"><i style="width:${Math.round(doneN / steps.length * 100)}%"></i></div>
+        <s-text color="subdued">${H.of(doneN, steps.length)}</s-text>
+        ${steps.map(([k, ok, act]) => `<div class="bd-step${ok ? ' is-done' : ''}"><span class="bd-check" aria-hidden="true">${ok ? '✓' : ''}</span><span class="bd-step-t">${H.steps[k]}</span>${ok ? `<s-text color="subdued">${H.done}</s-text>` : `<s-button ${act}>${H.go}</s-button>`}</div>`).join('')}
+      </s-stack></s-section>` : ''}
+      <s-section heading="${H.next}"><s-stack gap="small-200">
+        ${soon.length ? soon.slice(0, 6).map(b => { const a = fromSql(b.start_utc); return `<button type="button" class="bd-up" data-act="tab" data-k="${listTab}">
+          <span class="bd-up-when"><b>${esc(dayLabel(a))}</b><span>${fT(a)}</span></span>
+          <span class="bd-up-main"><b>${esc(b.customer_name || '')}</b><span>${esc(b.service_name || '')}${b.staff_name ? ' · ' + esc(b.staff_name) : ''}</span></span>
+          ${b.status === 'solicitud' ? '<span class="bd-up-tag is-req">!</span>' : b.confirmed_at ? '<span class="bd-up-tag">✓</span>' : ''}</button>`; }).join('')
+          : `<s-paragraph color="subdued">${H.nextEmpty}</s-paragraph>`}
+        ${soon.length ? `<s-stack direction="inline"><s-button variant="tertiary" data-act="tab" data-k="${listTab}">${H.seeAll}</s-button></s-stack>` : ''}
+      </s-stack></s-section>
+      <s-section heading="${H.quick}"><s-stack direction="inline" gap="small-200">
+        <s-button variant="primary" data-act="new-booking">${esc(WSL.pa[w] || T.newBooking)}</s-button>
+        <s-button href="${storeUrl()}" target="_blank">${H.store}</s-button>
+        <s-button data-act="tab" data-k="settings">${H.notify}</s-button>
+        <s-button data-act="tab" data-k="calendars">${H.cal}</s-button>
+      </s-stack></s-section>
+    </s-stack>`;
+  };
+  document.addEventListener('click', e => { if (e.target.closest('[data-act="home-block"]')) { try { localStorage.setItem(blockKey(), '1'); } catch (err) {} } });
+})();
+
 document.head.insertAdjacentHTML('beforeend', `<style>
   html,body{background:#F1F1F1}
   body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
@@ -1041,9 +1129,30 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-more-menu[hidden]{display:none}
   .bd-more-item{font:inherit;font-size:14px;font-weight:600;text-align:left;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:#303030;cursor:pointer}
   .bd-more-item:hover{background:#f1f1f1}
+  .bd-lang{gap:0;padding:0 4px;margin-left:4px;font-size:12px}
+  .bd-lang span{padding:5px 7px;border-radius:6px;color:#8a8a8a}
+  .bd-lang span.on{background:#0A0A0A;color:#fff}
+  .bd-lang:hover{background:transparent}
+  .bd-prog{height:8px;border-radius:99px;background:#ececec;overflow:hidden}
+  .bd-prog i{display:block;height:100%;background:linear-gradient(90deg,#5BE3C4,#12A386);border-radius:99px;transition:width .3s}
+  .bd-step{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f0f0f0}
+  .bd-check{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid #c9c9c9;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;box-sizing:border-box}
+  .bd-step.is-done .bd-check{background:#12A386;border-color:#12A386}
+  .bd-step-t{flex:1;font-size:14px;color:#303030}
+  .bd-step.is-done .bd-step-t{color:#8a8a8a;text-decoration:line-through}
+  .bd-up{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid #e3e3e3;border-left:4px solid #12A386;border-radius:10px;padding:10px 12px;cursor:pointer;color:#303030}
+  .bd-up:hover{background:#fafafa}
+  .bd-up-when{flex:0 0 74px;display:flex;flex-direction:column;font-size:12px;color:#616161;font-variant-numeric:tabular-nums}
+  .bd-up-when b{font-size:13px;color:#0A0A0A;text-transform:capitalize}
+  .bd-up-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .bd-up-main b,.bd-up-main span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-up-main span{font-size:12px;color:#616161}
+  .bd-up-tag{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#E9FBF6;color:#0d7a64;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+  .bd-up-tag.is-req{background:#FFF6E5;color:#9a6a00}
   .bd-col{background:#fff;border:1px solid #e3e3e3}
   .bd-occ-wrap,.bd-sched{background:#fff}
   @media (max-width:600px){
+    .bd-tab{padding:0 9px;font-size:12.5px}.bd-tabs{gap:0}.bd-lang{margin-left:2px}.bd-lang span{padding:5px 6px}
     .bd-occ-name{min-width:96px;max-width:118px;padding:6px 8px!important;font-size:11.5px}
     .bd-occ-t{min-width:560px}
     .bd-occ-t th{min-width:26px}
