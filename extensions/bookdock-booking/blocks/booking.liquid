@@ -11,6 +11,7 @@
   data-api="https://bookdock-api.divine-dust-049c.workers.dev"
   data-product="{{ product.id }}"
   data-lang="{{ request.locale.iso_code }}"
+  data-app="{{ 'bookdock-app.js' | asset_url }}"
   style="--bd-accent: {{ block.settings.accent }}; --bd-bg: {{ block.settings.background }}; --bd-radius: {{ block.settings.radius }}px;"
 >
   <div class="bookdock__head">
