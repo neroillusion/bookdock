@@ -74,7 +74,7 @@ const I18N = {
     saved: 'Guardado', removed: 'Eliminado', updated: 'Reserva actualizada', failed: 'Algo salió mal. Intenta otra vez.', fail: 'No se pudo conectar con BookDock. Recarga la página.', confirmDel: '¿Quitar esto? Las reservas pasadas se quedan en tu historial.'
   }
 };
-const LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'es' || q === 'en') return q; return String((window.shopify && shopify.config && shopify.config.locale) || new URLSearchParams(location.search).get('locale') || navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en'; } catch (e) { return 'en'; } })();
+const LANG = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'es' || q === 'en') return q; let m = null; try { m = localStorage.getItem('bd-lang'); } catch (e) {} if (m === 'es' || m === 'en') return m; return String((window.shopify && shopify.config && shopify.config.locale) || new URLSearchParams(location.search).get('locale') || navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en'; } catch (e) { return 'en'; } })();
 const T = I18N[LANG];
 
 // Quick-start templates (one resource + one offering each)
