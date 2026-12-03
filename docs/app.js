@@ -11,7 +11,7 @@ const RANGE = ['day', 'night', 'month'];
 const I18N = {
   en: {
     loc: 'en-US', dow: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-    tabs: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', off: 'Time off', settings: 'Settings' },
+    tabs: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', calendars: 'Calendars', off: 'Time off', settings: 'Settings' },
     newBooking: 'New booking', loading: 'Loading…', save: 'Save', cancel: 'Cancel', edit: 'Edit', del: 'Remove', add: 'Add', none: '—',
     planDev: 'Pro · development store', plan: n => n + ' plan', noPlan: 'No plan',
     pickTitle: 'Choose a plan to get started', pickText: 'Every plan includes appointments, rentals and stays. Free: 1 resource · Basic: 3 · Team: unlimited staff + 15 vehicles, properties or spaces · Pro: unlimited. No fee per new customer.', seePlans: 'See plans',
@@ -38,12 +38,12 @@ const I18N = {
     res: { title: 'Team member or resource', name: 'Name', role: 'Role', rolePh: 'e.g. Barber, Stylist', kind: 'Kind', seats: 'Seats', plate: 'Plate or ID', bedrooms: 'Bedrooms', guests: 'Max guests', address: 'Address', hours: 'Weekly hours', open: 'Open', close: 'Close', lunch: 'Break (optional)', lunchFrom: 'Break from', lunchTo: 'Break until', empty: 'Add a team member, vehicle, property or space.', limit: 'You reached your plan limit (Free 1, Basic 3, Team unlimited people + 15 vehicles, properties or spaces). Upgrade to add more.', closed: 'Closed', hoursNote: 'Hours apply to appointments and hourly rentals. Daily, nightly and monthly rentals use the calendar.' },
     off: { title: 'Time off and blocked dates', add: 'Block dates', who: 'Applies to', all: 'Whole business', from: 'From', to: 'To', reason: 'Reason', reasonPh: 'e.g. Vacation, Maintenance, Holiday', empty: 'No blocked dates.' },
     nb: { title: 'New booking', what: 'Service or rate', who: 'With', any: 'Any available', date: 'Date', time: 'Time', units: 'How many', cname: 'Customer name', phone: 'Phone', email: 'Email (optional)', notes: 'Notes', noSlots: 'No times available that day.', pick: 'Pick a service first.', saved: 'Booking created', taken: 'That time is no longer available.' },
-    set: { block: 'Show bookings on your store', blockText: 'Add the BookDock block to any page of your theme. It uses your logo and colors.', openEditor: 'Add to my store', type: 'Business type', typeText: 'Used for templates and labels. You can mix appointments, rentals and stays.', help: 'Help', support: 'Support', privacy: 'Privacy', plan: 'Plan', managePlan: 'Manage plan', cal: 'Calendars', calText: 'Google, Outlook, Apple and iCal (Airbnb, VRBO, Booking.com) sync arrives in the next version, on every plan.' },
+    set: { block: 'Show bookings on your store', blockText: 'Add the BookDock block to any page of your theme. It uses your logo and colors.', openEditor: 'Add to my store', type: 'Business type', typeText: 'Used for templates and labels. You can mix appointments, rentals and stays.', help: 'Help', support: 'Support', privacy: 'Privacy', plan: 'Plan', managePlan: 'Manage plan', cal: 'Calendars', calText: 'Google, Outlook, Apple and iCal (Airbnb, VRBO, Booking.com). Included on every plan.', openCal: 'Open Calendars' },
     saved: 'Saved', removed: 'Removed', updated: 'Booking updated', failed: 'Something went wrong. Try again.', fail: 'Could not connect to BookDock. Reload the page.', confirmDel: 'Remove this? Past bookings stay in your history.'
   },
   es: {
     loc: 'es-PR', dow: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
-    tabs: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', off: 'Días libres', settings: 'Ajustes' },
+    tabs: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', calendars: 'Calendarios', off: 'Días libres', settings: 'Ajustes' },
     newBooking: 'Nueva reserva', loading: 'Cargando…', save: 'Guardar', cancel: 'Cancelar', edit: 'Editar', del: 'Quitar', add: 'Añadir', none: '—',
     planDev: 'Pro · tienda de desarrollo', plan: n => 'Plan ' + n, noPlan: 'Sin plan',
     pickTitle: 'Escoge un plan para empezar', pickText: 'Todos los planes incluyen citas, alquileres y estadías. Gratis: 1 recurso · Básico: 3 · Equipo: empleados ilimitados + 15 vehículos, propiedades o espacios · Pro: ilimitado. Sin comisión por cliente nuevo.', seePlans: 'Ver planes',
@@ -70,7 +70,7 @@ const I18N = {
     res: { title: 'Empleado o recurso', name: 'Nombre', role: 'Rol', rolePh: 'ej. Barbero, Estilista', kind: 'Tipo', seats: 'Asientos', plate: 'Tablilla o ID', bedrooms: 'Cuartos', guests: 'Máximo de huéspedes', address: 'Dirección', hours: 'Horario semanal', open: 'Abre', close: 'Cierra', lunch: 'Descanso (opcional)', lunchFrom: 'Descanso desde', lunchTo: 'Descanso hasta', empty: 'Añade un empleado, vehículo, propiedad o espacio.', limit: 'Llegaste al límite de tu plan (Gratis 1, Básico 3, Equipo personas ilimitadas + 15 vehículos, propiedades o espacios). Sube de plan para añadir más.', closed: 'Cerrado', hoursNote: 'El horario aplica a citas y alquileres por hora. Los alquileres por día, noche o mes usan el calendario.' },
     off: { title: 'Días libres y fechas bloqueadas', add: 'Bloquear fechas', who: 'Aplica a', all: 'Todo el negocio', from: 'Desde', to: 'Hasta', reason: 'Motivo', reasonPh: 'ej. Vacaciones, Mantenimiento, Feriado', empty: 'No hay fechas bloqueadas.' },
     nb: { title: 'Nueva reserva', what: 'Servicio o tarifa', who: 'Con', any: 'Cualquiera disponible', date: 'Fecha', time: 'Hora', units: 'Cuántos', cname: 'Nombre del cliente', phone: 'Teléfono', email: 'Email (opcional)', notes: 'Notas', noSlots: 'No hay horas libres ese día.', pick: 'Primero escoge un servicio.', saved: 'Reserva creada', taken: 'Esa hora ya no está disponible.' },
-    set: { block: 'Mostrar las reservas en tu tienda', blockText: 'Añade el bloque de BookDock en cualquier página de tu tema. Usa tu logo y tus colores.', openEditor: 'Añadir a mi tienda', type: 'Tipo de negocio', typeText: 'Se usa para plantillas y textos. Puedes mezclar citas, alquileres y estadías.', help: 'Ayuda', support: 'Soporte', privacy: 'Privacidad', plan: 'Plan', managePlan: 'Administrar plan', cal: 'Calendarios', calText: 'La sincronización con Google, Outlook, Apple e iCal (Airbnb, VRBO, Booking.com) llega en la próxima versión, en todos los planes.' },
+    set: { block: 'Mostrar las reservas en tu tienda', blockText: 'Añade el bloque de BookDock en cualquier página de tu tema. Usa tu logo y tus colores.', openEditor: 'Añadir a mi tienda', type: 'Tipo de negocio', typeText: 'Se usa para plantillas y textos. Puedes mezclar citas, alquileres y estadías.', help: 'Ayuda', support: 'Soporte', privacy: 'Privacidad', plan: 'Plan', managePlan: 'Administrar plan', cal: 'Calendarios', calText: 'Google, Outlook, Apple e iCal (Airbnb, VRBO, Booking.com). Incluido en todos los planes.', openCal: 'Abrir Calendarios' },
     saved: 'Guardado', removed: 'Eliminado', updated: 'Reserva actualizada', failed: 'Algo salió mal. Intenta otra vez.', fail: 'No se pudo conectar con BookDock. Recarga la página.', confirmDel: '¿Quitar esto? Las reservas pasadas se quedan en tu historial.'
   }
 };
@@ -128,7 +128,8 @@ function noPlan() {
 async function load(pre) {
   S.data = pre && pre.ok ? pre : await api('/api/admin/data');
   if (!S.data.ok) throw new Error('data');
-  if (!(S.data.shop || {}).business_type && !S.data.services.length && !S.data.staff.length) return welcome();
+  if (!(S.data.shop || {}).onboarded && !S.data.services.length && !S.data.staff.length) return startWizard(false);
+  $('#pa').hidden = false;
   renderTabs(); render();
 }
 
@@ -158,6 +159,7 @@ async function applyTemplate(k) {
 
 // ---------- tabs ----------
 function renderTabs() {
+  if (S.view === 'wizard') { $('#tabs').innerHTML = ''; return; }
   $('#tabs').innerHTML = `<s-box paddingBlockEnd="base"><s-stack direction="inline" gap="small-200">${Object.entries(T.tabs).map(([k, l]) =>
     `<s-button data-act="tab" data-k="${k}" variant="${S.view === k ? 'secondary' : 'tertiary'}" ${S.view === k ? 'aria-current="page"' : ''}>${l}</s-button>`).join('')}
     <s-badge tone="info">${esc(S.planLabel)}</s-badge></s-stack></s-box>`;
@@ -285,12 +287,15 @@ async function render() {
       <s-section heading="${T.set.type}"><s-stack gap="base"><s-paragraph color="subdued">${T.set.typeText}</s-paragraph>
         <s-select id="st-type" label="${T.set.type}">${['appointments', 'rentals', 'stays', 'mixed'].map(k => `<s-option value="${k}" ${(d.shop || {}).business_type === k ? 'selected' : ''}>${({ appointments: T.types.salon[0], rentals: T.types.cars[0], stays: T.types.stay[0], mixed: LANG === 'es' ? 'De todo un poco' : 'A mix of everything' })[k]}</s-option>`).join('')}</s-select>
         <s-stack direction="inline"><s-button data-act="save-type">${T.save}</s-button></s-stack></s-stack></s-section>
-      <s-section heading="${T.set.cal}"><s-paragraph color="subdued">${T.set.calText}</s-paragraph></s-section>
+      <s-section heading="${T.set.cal}"><s-stack gap="base"><s-paragraph color="subdued">${T.set.calText}</s-paragraph><s-stack direction="inline"><s-button data-act="tab" data-k="calendars">${T.set.openCal}</s-button></s-stack></s-stack></s-section>
+      <s-section heading="${WZ.rerun}"><s-stack gap="base"><s-paragraph color="subdued">${WZ.rerunText}</s-paragraph><s-stack direction="inline"><s-button data-act="wz-start">${WZ.rerun}</s-button></s-stack></s-stack></s-section>
       <s-section heading="${T.set.plan}"><s-stack direction="inline" gap="base" alignItems="center"><s-badge tone="info">${esc(S.planLabel)}</s-badge><s-button variant="tertiary" href="https://admin.shopify.com/store/${store}/charges/${APP_HANDLE}/pricing_plans" target="_top">${T.set.managePlan}</s-button></s-stack></s-section>
       <s-section heading="${T.set.help}"><s-stack direction="inline" gap="base"><s-link href="${BACKEND}/support" target="_blank">${T.set.support}</s-link><s-link href="${BACKEND}/privacy" target="_blank">${T.set.privacy}</s-link></s-stack></s-section></s-stack>`;
   }
 
   if (S.view === 'new') renderNewBooking();
+  if (S.view === 'calendars') renderCalendars();
+  if (S.view === 'wizard') renderWizard();
 }
 
 // ---------- offering form ----------
@@ -425,6 +430,9 @@ async function saveBooking() {
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
+  if (act === 'wz-start') return startWizard(true);
+  if (await wizardClick(el)) return;
+  if (await calClick(el)) return;
   if (act === 'tab') { S.view = el.dataset.k; S.edit = null; return render(); }
   if (act === 'template') { el.setAttribute('disabled', ''); return applyTemplate(el.dataset.k); }
   if (act === 'new-booking') { S.view = 'new'; S.nb = null; return render(); }
