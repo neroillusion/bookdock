@@ -332,6 +332,24 @@ async function adminApi(req, env, url) {
     if (body.email) await sendConfirmation(env, { id, shop, customer_name: body.name, customer_email: body.email, start_utc: sqlTime(a), end_utc: sqlTime(z), service_name: service.name });
     return json({ ok: true, id });
   }
+  if (p === '/api/admin/bookings' && m === 'PATCH' && (body.start || body.staff) && !body.status) {
+    // Move an appointment to another time and/or team member (drag and drop in the schedule)
+    const b = await db.prepare('SELECT * FROM bookings WHERE id = ? AND shop = ?').bind(body.id, shop).first();
+    if (!b) return json({ ok: false, error: 'not_found' }, 404);
+    const service = await db.prepare('SELECT * FROM services WHERE id = ? AND shop = ?').bind(b.service_id, shop).first();
+    if (!service || isRange(service)) return json({ ok: false, error: 'unit' }, 400);
+    const staff = body.staff || b.staff_id;
+    const linked = (await db.prepare('SELECT staff_id FROM service_staff WHERE service_id = ?').bind(service.id).all()).results.map(r => r.staff_id);
+    if (!linked.includes(staff)) return json({ ok: false, error: 'staff' }, 400);
+    const startS = body.start || b.start_utc;
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(startS)) return json({ ok: false, error: 'input' }, 400);
+    const a = fromSql(startS), z = a + (fromSql(b.end_utc) - fromSql(b.start_utc));
+    const others = await db.prepare(`SELECT start_utc, end_utc FROM bookings WHERE staff_id = ? AND id != ? AND status IN ${ACTIVE} AND start_utc < ? AND end_utc > ?`).bind(staff, b.id, sqlTime(z), sqlTime(a)).all();
+    const blocks = await db.prepare('SELECT start_utc, end_utc FROM blocks WHERE shop = ? AND (staff_id IS NULL OR staff_id = ?) AND start_utc < ? AND end_utc > ?').bind(shop, staff, sqlTime(z), sqlTime(a)).all();
+    if (others.results.length || blocks.results.length) return json({ ok: false, error: 'taken' }, 409);
+    await db.prepare('UPDATE bookings SET start_utc = ?, end_utc = ?, staff_id = ? WHERE id = ? AND shop = ?').bind(sqlTime(a), sqlTime(z), staff, b.id, shop).run();
+    return json({ ok: true, start_utc: sqlTime(a), end_utc: sqlTime(z), staff_id: staff });
+  }
   if (p === '/api/admin/bookings' && m === 'PATCH') {
     const ok = STATUSES.includes(body.status);
     if (!ok) return json({ ok: false, error: 'status' }, 400);
