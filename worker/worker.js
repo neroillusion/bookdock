@@ -9,6 +9,8 @@ const STATUSES = ['solicitud', 'confirmada', 'llego', 'en_servicio', 'completada
 const UNITS = ['fixed', 'hour', 'day', 'night', 'month'];
 const KINDS = ['person', 'vehicle', 'property', 'space', 'equipment'];
 const TYPES = ['appointments', 'rentals', 'stays', 'mixed'];
+const WIZARD_TYPES = ['barber', 'salon', 'nails', 'spa', 'vehicles', 'equipment', 'stays', 'longterm', 'venues'];
+const token = () => (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, '');
 // Plan limits (approved Dec 2, 2026): every plan gets appointments, rentals and stays; plans differ by size.
 // total = all resources; things = vehicles, properties, spaces, equipment. Team: unlimited people, 15 things.
 const PLAN_LIMITS = { gratis: { total: 1 }, basico: { total: 3 }, equipo: { things: 15 }, pro: {} };
@@ -24,6 +26,7 @@ export default {
       if (p === '/webhooks/compliance') return await compliance(req, env);
       if (p === '/webhooks/orders-paid') return await ordersPaid(req, env);
       if (p === '/webhooks/uninstalled') return await uninstalled(req, env);
+      if (p.startsWith('/ical/')) return await icalFeed(env, p);
       if (p.startsWith('/api/public/')) return cors(await publicApi(req, env, url));
       if (p === '/api/session' || p.startsWith('/api/admin/')) return cors(await adminApi(req, env, url));
       if (p === '/support' || p === '/privacy') return new Response(PAGES[p.slice(1)], { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -32,6 +35,10 @@ export default {
     } catch (e) {
       return cors(json({ ok: false, error: 'server' }, 500));
     }
+  },
+  // Every 30 minutes: import busy times from connected calendars (Google, Outlook, Apple, Airbnb, VRBO, Booking.com).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(syncAllCalendars(env));
   }
 };
 
@@ -197,7 +204,36 @@ async function adminApi(req, env, url) {
   }
   if (p === '/api/admin/settings' && m === 'POST') {
     if (body.business_type && !TYPES.includes(body.business_type)) return json({ ok: false, error: 'type' }, 400);
-    await db.prepare('UPDATE shops SET business_type = COALESCE(?, business_type) WHERE shop = ?').bind(body.business_type || null, shop).run();
+    const types = Array.isArray(body.business_types) ? JSON.stringify(body.business_types.filter(t => WIZARD_TYPES.includes(t)).slice(0, 10)) : null;
+    await db.prepare('UPDATE shops SET business_type = COALESCE(?, business_type), business_types = COALESCE(?, business_types), onboarded = COALESCE(?, onboarded) WHERE shop = ?')
+      .bind(body.business_type || null, types, body.onboarded === true ? 1 : (body.onboarded === false ? 0 : null), shop).run();
+    return json({ ok: true });
+  }
+  if (p === '/api/admin/calendars' && m === 'GET') {
+    // Make sure every resource and the business have a private feed token.
+    const missing = await db.prepare('SELECT id FROM staff WHERE shop = ? AND active = 1 AND ical_token IS NULL').bind(shop).all();
+    for (const r of missing.results) await db.prepare('UPDATE staff SET ical_token = ? WHERE id = ?').bind(token(), r.id).run();
+    await db.prepare('UPDATE shops SET ical_token = COALESCE(ical_token, ?) WHERE shop = ?').bind(token(), shop).run();
+    const [sh, res] = await db.batch([
+      db.prepare('SELECT ical_token FROM shops WHERE shop = ?').bind(shop),
+      db.prepare('SELECT id, name, kind, ical_token, ical_import_url, ical_synced_at, ical_status FROM staff WHERE shop = ? AND active = 1 ORDER BY name').bind(shop)
+    ]);
+    const base = url.origin + '/ical/';
+    return json({ ok: true, shopFeed: base + 'b/' + sh.results[0].ical_token + '.ics', resources: res.results.map(r => ({ id: r.id, name: r.name, kind: r.kind, feed: base + r.ical_token + '.ics', importUrl: r.ical_import_url || '', syncedAt: r.ical_synced_at, status: r.ical_status })) });
+  }
+  if (p === '/api/admin/calendars' && m === 'POST') {
+    const r = await db.prepare('SELECT * FROM staff WHERE id = ? AND shop = ? AND active = 1').bind(body.staff_id, shop).first();
+    if (!r) return json({ ok: false, error: 'not_found' }, 404);
+    let u = String(body.import_url || '').trim().replace(/^webcals?:\/\//i, 'https://');
+    if (u && !/^https:\/\/[^\s]+$/i.test(u)) return json({ ok: false, error: 'url' }, 400);
+    await db.prepare('UPDATE staff SET ical_import_url = ? WHERE id = ?').bind(u || null, r.id).run();
+    if (!u) { await db.prepare("DELETE FROM blocks WHERE staff_id = ? AND source = 'ical'").bind(r.id).run(); await db.prepare('UPDATE staff SET ical_status = NULL, ical_synced_at = NULL WHERE id = ?').bind(r.id).run(); return json({ ok: true, removed: true }); }
+    const s = await syncCalendar(env, { ...r, ical_import_url: u });
+    return json({ ok: s.ok, events: s.events, error: s.error });
+  }
+  if (p === '/api/admin/calendars/rotate' && m === 'POST') {
+    if (body.staff_id) await db.prepare('UPDATE staff SET ical_token = ? WHERE id = ? AND shop = ?').bind(token(), body.staff_id, shop).run();
+    else await db.prepare('UPDATE shops SET ical_token = ? WHERE shop = ?').bind(token(), shop).run();
     return json({ ok: true });
   }
   if (p === '/api/admin/staff' && m === 'DELETE') {
@@ -335,6 +371,61 @@ async function freeResources(db, ids, a, z) {
   return out;
 }
 
+async function daysFor(db, shop, s, ids, month) {
+  if (!ids.length) return [];
+  const sh = await db.prepare('SELECT tz_offset_min FROM shops WHERE shop = ?').bind(shop).first();
+  const tz = sh ? sh.tz_offset_min : -240;
+  const [y, mo] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const from = Date.UTC(y, mo - 1, 1) - tz * 6e4;
+  const R = isRange(s), minU = s.min_units || 1;
+  const span = R ? (s.pricing_unit === 'month' ? 31 * minU + 2 : minU + 2) * 864e5 : 864e5;
+  const to = from + last * 864e5 + span;
+  const ph = ids.map(() => '?').join(',');
+  const [hrs, bk, bl] = await db.batch([
+    db.prepare(`SELECT * FROM hours WHERE staff_id IN (${ph})`).bind(...ids),
+    db.prepare(`SELECT b.staff_id, b.start_utc, b.end_utc, sv.proc_start_min, sv.proc_len_min FROM bookings b JOIN services sv ON sv.id = b.service_id WHERE b.staff_id IN (${ph}) AND b.status IN ${ACTIVE} AND b.start_utc < ? AND b.end_utc > ?`).bind(...ids, sqlTime(to), sqlTime(from)),
+    db.prepare('SELECT staff_id, start_utc, end_utc FROM blocks WHERE shop = ? AND start_utc < ? AND end_utc > ?').bind(shop, sqlTime(to), sqlTime(from))
+  ]);
+  const busy = {};
+  for (const id of ids) busy[id] = [];
+  for (const b of bk.results) {
+    const a = fromSql(b.start_utc), z = fromSql(b.end_utc);
+    if (b.proc_len_min) busy[b.staff_id].push([a, a + b.proc_start_min * 6e4], [a + (b.proc_start_min + b.proc_len_min) * 6e4, z]);
+    else busy[b.staff_id].push([a, z]);
+  }
+  for (const b of bl.results) for (const id of ids) if (!b.staff_id || b.staff_id === id) busy[id].push([fromSql(b.start_utc), fromSql(b.end_utc)]);
+  const hit = (id, a, z) => busy[id].some(([ba, bz]) => a < bz && z > ba);
+  const lead = Date.now() + 60 * 6e4, len = s.duration_min + (s.buffer_min || 0), out = [];
+  for (let d = 1; d <= last; d++) {
+    const dayUtc = Date.UTC(y, mo - 1, d) - tz * 6e4, date = `${month}-${String(d).padStart(2, '0')}`;
+    if (dayUtc + 864e5 < Date.now()) continue;
+    let ok = false;
+    if (R) {
+      const startMin = s.start_min ?? (s.pricing_unit === 'night' ? 900 : 600), endMin = s.end_min ?? (s.pricing_unit === 'night' ? 660 : startMin);
+      const a = dayUtc + startMin * 6e4;
+      const endDay = s.pricing_unit === 'month' ? Date.UTC(y, mo - 1 + minU, d) - tz * 6e4 : dayUtc + minU * 864e5;
+      const z = endDay + endMin * 6e4 + (s.buffer_min || 0) * 6e4;
+      ok = a >= Date.now() && ids.some(id => !hit(id, a, z));
+    } else {
+      const dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+      for (const id of ids) {
+        const h = hrs.results.find(x => x.staff_id === id && x.dow === dow);
+        if (!h) continue;
+        const br = h.break_start != null ? [dayUtc + h.break_start * 6e4, dayUtc + h.break_end * 6e4] : null;
+        for (let t = h.open_min; t + s.duration_min <= h.close_min; t += 15) {
+          const a = dayUtc + t * 6e4, z = a + len * 6e4;
+          if (a < lead || hit(id, a, z) || (br && a < br[1] && z > br[0])) continue;
+          ok = true; break;
+        }
+        if (ok) break;
+      }
+    }
+    if (ok) out.push(date);
+  }
+  return out;
+}
+
 async function slotsFor(env, shop, service, staffIds, date) {
   const db = env.DB;
   const sh = await db.prepare('SELECT tz_offset_min FROM shops WHERE shop = ?').bind(shop).first();
@@ -356,7 +447,7 @@ async function slotsFor(env, shop, service, staffIds, date) {
       const a = dayUtc + t * 6e4, z = a + len * 6e4;
       if (a < lead || slots.has(t)) continue;
       if (busy.some(([ba, bz]) => a < bz && z > ba)) continue;
-      slots.set(t, { start: sqlTime(a), staff: sid, label: label(t) });
+      slots.set(t, { start: sqlTime(a), staff: sid, label: label(t), m: t });
     }
   }
   return [...slots.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]);
@@ -382,6 +473,14 @@ async function publicApi(req, env, url) {
   if (!service) return json({ ok: false, error: 'service' }, 404);
   const linked = (await db.prepare('SELECT staff_id FROM service_staff WHERE service_id = ?').bind(service.id).all()).results.map(r => r.staff_id);
 
+  if (p === '/api/public/days') {
+    // Which days of a month can be booked (calendar). month = YYYY-MM. 4 queries for the whole month.
+    const month = q.get('month') || '';
+    if (!/^\d{4}-\d{2}$/.test(month)) return json({ ok: false, error: 'month' }, 400);
+    const want = q.get('staff');
+    const ids = want && want !== 'any' ? linked.filter(i => i === want) : linked;
+    return json({ ok: true, days: await daysFor(db, shop, service, ids, month) });
+  }
   if (p === '/api/public/quote') {
     if (!isRange(service)) return json({ ok: false, error: 'unit' }, 400);
     const r = await rangeTimes(db, shop, service, q.get('date'), q.get('units'));
@@ -452,6 +551,98 @@ async function sendConfirmation(env, b) {
       attachments: [{ filename: 'cita.ics', content: btoa(unescape(encodeURIComponent(ics(b)))) }]
     })
   });
+}
+
+// ---------- calendars (iCal) ----------
+// Export: any calendar app (Google, Outlook, Apple) subscribes to a private feed URL.
+// Import: we read a private iCal URL (Google/Outlook/Apple secret address, Airbnb, VRBO, Booking.com) and block those times.
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+const icsTime = s => s.replace(/[-: ]/g, '').slice(0, 15) + 'Z';
+async function icalFeed(env, p) {
+  const m = p.match(/^\/ical\/(b\/)?([a-f0-9]{40,80})\.ics$/);
+  if (!m) return new Response('Not found', { status: 404 });
+  const db = env.DB;
+  let where, bind, name;
+  if (m[1]) {
+    const sh = await db.prepare('SELECT shop, name FROM shops WHERE ical_token = ?').bind(m[2]).first();
+    if (!sh) return new Response('Not found', { status: 404 });
+    where = 'b.shop = ?'; bind = sh.shop; name = (sh.name || 'BookDock') + ' · BookDock';
+  } else {
+    const st = await db.prepare('SELECT id, name, shop FROM staff WHERE ical_token = ? AND active = 1').bind(m[2]).first();
+    if (!st) return new Response('Not found', { status: 404 });
+    where = 'b.staff_id = ?'; bind = st.id; name = st.name + ' · BookDock';
+  }
+  const r = await db.prepare(`SELECT b.id, b.start_utc, b.end_utc, b.status, b.customer_name, b.customer_phone, b.notes, b.units, s.name AS service_name, st.name AS staff_name
+    FROM bookings b JOIN services s ON s.id = b.service_id JOIN staff st ON st.id = b.staff_id
+    WHERE ${where} AND b.status IN ${ACTIVE} AND b.end_utc > datetime('now', '-30 days') AND b.start_utc < datetime('now', '+400 days') ORDER BY b.start_utc LIMIT 2000`).bind(bind).all();
+  const now = icsTime(new Date().toISOString().slice(0, 19).replace('T', ' '));
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BookDock//Bookings//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(name), 'X-PUBLISHED-TTL:PT15M', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M'];
+  for (const b of r.results) {
+    lines.push('BEGIN:VEVENT', 'UID:' + b.id + '@getbookdock.com', 'DTSTAMP:' + now, 'DTSTART:' + icsTime(b.start_utc), 'DTEND:' + icsTime(b.end_utc),
+      'SUMMARY:' + icsEsc(`${b.service_name} · ${b.customer_name || ''}`), 'DESCRIPTION:' + icsEsc([`With: ${b.staff_name}`, b.customer_phone ? `Phone: ${b.customer_phone}` : '', b.notes || ''].filter(Boolean).join('\n')),
+      'STATUS:' + (b.status === 'solicitud' || b.status === 'pendiente_deposito' ? 'TENTATIVE' : 'CONFIRMED'), 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  const body = lines.map(l => { let out = '', s = l; while (s.length > 74) { out += s.slice(0, 74) + '\r\n '; s = s.slice(74); } return out + s; }).join('\r\n') + '\r\n';
+  return new Response(body, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=300' } });
+}
+
+function parseIcs(text, tzOffsetMin) {
+  const raw = text.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
+  const out = []; let ev = null;
+  const toMs = (prop, val) => {
+    if (!val) return null;
+    const isDate = /VALUE=DATE(?!-)/.test(prop) || /^\d{8}$/.test(val);
+    const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?(Z)?$/);
+    if (!m) return null;
+    const [, y, mo, d, h = '00', mi = '00', s = '00', z] = m;
+    const base = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
+    if (z) return base;
+    return base - tzOffsetMin * 6e4;   // floating, TZID or all-day: treat as the business's local time
+  };
+  for (const line of raw) {
+    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
+    if (line === 'END:VEVENT') { if (ev && ev.a != null) { if (ev.z == null) ev.z = ev.allDay ? ev.a + 864e5 : ev.a + 36e5; if (ev.status !== 'CANCELLED' && ev.transp !== 'TRANSPARENT') out.push(ev); } ev = null; continue; }
+    if (!ev) continue;
+    const i = line.indexOf(':'); if (i < 0) continue;
+    const prop = line.slice(0, i), val = line.slice(i + 1).trim(), key = prop.split(';')[0].toUpperCase();
+    if (key === 'DTSTART') { ev.a = toMs(prop, val); ev.allDay = /VALUE=DATE(?!-)/.test(prop) || /^\d{8}$/.test(val); }
+    else if (key === 'DTEND') ev.z = toMs(prop, val);
+    else if (key === 'UID') ev.uid = val;
+    else if (key === 'STATUS') ev.status = val.toUpperCase();
+    else if (key === 'TRANSP') ev.transp = val.toUpperCase();
+    else if (key === 'SUMMARY') ev.summary = val.slice(0, 120);
+  }
+  return out;
+}
+
+async function syncCalendar(env, st) {
+  const db = env.DB;
+  try {
+    const sh = await db.prepare('SELECT tz_offset_min FROM shops WHERE shop = ?').bind(st.shop).first();
+    const res = await fetch(st.ical_import_url, { headers: { 'User-Agent': 'BookDock-Calendar/1.0', Accept: 'text/calendar, text/plain, */*' }, cf: { cacheTtl: 60 } });
+    if (!res.ok) throw new Error('http_' + res.status);
+    const text = (await res.text()).slice(0, 3e6);
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not_ical');
+    const now = Date.now(), horizon = now + 400 * 864e5;
+    const events = parseIcs(text, sh ? sh.tz_offset_min : -240)
+      .filter(e => e.z > now && e.a < horizon && !(e.uid || '').endsWith('@getbookdock.com'))   // skip our own exported bookings
+      .slice(0, 1000);
+    const stmts = [db.prepare("DELETE FROM blocks WHERE staff_id = ? AND source = 'ical'").bind(st.id)];
+    for (const e of events) stmts.push(db.prepare("INSERT INTO blocks (id, shop, staff_id, start_utc, end_utc, reason, yearly, source, external_uid) VALUES (?, ?, ?, ?, ?, ?, 0, 'ical', ?)")
+      .bind(uid(), st.shop, st.id, sqlTime(e.a), sqlTime(e.z), 'Calendar', (e.uid || '').slice(0, 200)));
+    stmts.push(db.prepare("UPDATE staff SET ical_synced_at = datetime('now'), ical_status = ? WHERE id = ?").bind('ok:' + events.length, st.id));
+    for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90));
+    return { ok: true, events: events.length };
+  } catch (e) {
+    await db.prepare("UPDATE staff SET ical_synced_at = datetime('now'), ical_status = ? WHERE id = ?").bind('error:' + String(e.message || e).slice(0, 60), st.id).run();
+    return { ok: false, error: String(e.message || e) };
+  }
+}
+
+async function syncAllCalendars(env) {
+  const r = await env.DB.prepare("SELECT * FROM staff WHERE active = 1 AND ical_import_url IS NOT NULL AND ical_import_url <> '' ORDER BY COALESCE(ical_synced_at, '') LIMIT 40").all();
+  for (const st of r.results) await syncCalendar(env, st);
 }
 
 // Páginas públicas (generado desde public/*.html)
