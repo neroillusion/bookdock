@@ -19,13 +19,29 @@
       <img class="bookdock__logo" src="{{ block.settings.logo | image_url: width: 160 }}" alt="{{ shop.name | escape }}" width="80" height="80" loading="lazy">
     {% endif %}
     <div>
-      <p class="bookdock__title">{{ block.settings.title }}</p>
-      <p class="bookdock__subtitle">{{ block.settings.subtitle }}</p>
+      {%- liquid
+        assign t_auto = false
+        if block.settings.title == blank or block.settings.title == 'Book your appointment'
+          assign t_auto = true
+        endif
+        assign s_auto = false
+        if block.settings.subtitle == blank or block.settings.subtitle == 'Choose the service, day and time'
+          assign s_auto = true
+        endif
+      -%}
+      <p class="bookdock__title"{% if t_auto %} data-bd-auto="title"{% endif %}>{% if t_auto %}{{ 'bookdock.title' | t }}{% else %}{{ block.settings.title }}{% endif %}</p>
+      <p class="bookdock__subtitle"{% if s_auto %} data-bd-auto="subtitle"{% endif %}>{% if s_auto %}{{ 'bookdock.subtitle' | t }}{% else %}{{ block.settings.subtitle }}{% endif %}</p>
     </div>
   </div>
 
   <div class="bookdock__body" data-bookdock-body>
-    <button type="button" class="bookdock__start" data-bookdock-start>{{ block.settings.button_label }}</button>
+    {%- liquid
+      assign b_auto = false
+      if block.settings.button_label == blank or block.settings.button_label == 'See available times'
+        assign b_auto = true
+      endif
+    -%}
+    <button type="button" class="bookdock__start" data-bookdock-start{% if b_auto %} data-bd-auto="button"{% endif %}>{% if b_auto %}{{ 'bookdock.button' | t }}{% else %}{{ block.settings.button_label }}{% endif %}</button>
   </div>
 
   {% unless block.settings.hide_badge %}
@@ -41,9 +57,9 @@
   "name": "t:name",
   "target": "section",
   "settings": [
-    { "type": "text", "id": "title", "label": "t:settings.title", "default": "Book your appointment" },
-    { "type": "text", "id": "subtitle", "label": "t:settings.subtitle", "default": "Choose the service, day and time" },
-    { "type": "text", "id": "button_label", "label": "t:settings.button_label", "default": "See available times" },
+    { "type": "text", "id": "title", "label": "t:settings.title", "info": "t:settings.auto_info" },
+    { "type": "text", "id": "subtitle", "label": "t:settings.subtitle", "info": "t:settings.auto_info" },
+    { "type": "text", "id": "button_label", "label": "t:settings.button_label", "info": "t:settings.auto_info" },
     { "type": "image_picker", "id": "logo", "label": "t:settings.logo" },
     { "type": "color", "id": "accent", "label": "t:settings.accent", "default": "#12A386" },
     { "type": "color", "id": "background", "label": "t:settings.background", "default": "#FFFFFF" },
