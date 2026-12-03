@@ -249,9 +249,12 @@ render = async function () {
       if (S.view === 'offers') { const sec = [...v.querySelectorAll('s-section')].find(x => x.getAttribute('heading') === T.tabs.offers); if (sec) sec.setAttribute('heading', mLabel(w, 'offers')); }
       return;
     }
-    loadingView();
+    const sc = S.quiet && v.querySelector('.bd-sched'), keep = sc ? [sc.scrollTop, sc.scrollLeft] : null;
+    if (!S.quiet) loadingView();
+    S.quiet = false;
     const fn = VIEWS[S.view];
     if (fn) await fn(w, v);
+    if (keep) { const s2 = v.querySelector('.bd-sched'); if (s2) { s2.scrollTop = keep[0]; s2.scrollLeft = keep[1]; } }
   } catch (e) { console.error(e); v.innerHTML = `<s-section><s-banner tone="critical">${T.failed}</s-banner></s-section>`; }
 };
 const _rnb = renderNewBooking;
@@ -308,7 +311,7 @@ async function apptToday(w, v) {
     ${kpis([kpi(WSL.k.apptToday, liveL.length), kpi(WSL.k.revToday, money(rev)), kpi(WSL.k.nextAppt, nextA && isToday ? fT(fromSql(nextA.start_utc)) : WSL.k.none, nextA && isToday ? esc(nextA.customer_name) : ''), kpi(WSL.k.noShows, month.filter(b => b.status === 'no_show').length)])}
     ${reqs.length ? `<s-section heading="${t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
     <s-section><s-stack gap="base">${nav('day', day.toLocaleDateString(T.loc, { weekday: 'long', month: 'long', day: 'numeric' }))}
-      <s-text color="subdued">${t.dragHint}</s-text>
+      ${S.lastMove && Date.now() < S.lastMove.until ? `<div class="bd-undo" role="status"><span>✓ ${esc(S.lastMove.text)}</span><button type="button" data-act="undo-move">${t.undo}</button></div>` : `<s-text color="subdued">${t.dragHint}</s-text>`}
       ${people.length ? `<div class="bd-sched" style="--cols:${people.length}">
         <div class="bd-sched-head"><div class="bd-tcol"></div>${people.map((p, i) => `<div class="bd-sh"><b>${esc(p.name)}</b><span>${hrs[i] ? `${tLabel(hrs[i].open_min)}–${tLabel(hrs[i].close_min)}` : t.dayOff} · ${appts.filter(b => b.staff_id === p.id && live(b)).length}</span></div>`).join('')}</div>
         <div class="bd-sched-body" style="height:${(hi - lo) * P}px;--q:${15 * P}px;--hr:${60 * P}px"><div class="bd-tcol">${labels.join('')}</div>${people.map((p, i) => col(p, hrs[i])).join('')}${nowLine}</div>
@@ -337,12 +340,11 @@ async function moveBooking(b, staff, minute, undo) {
   const day = new Date(S.grid.day + 'T00:00:00'), a = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
   const r = await api('/api/admin/bookings', { method: 'PATCH', body: JSON.stringify({ id: b.id, start: sqlDate(a), staff }) });
   if (r.ok) {
-    const who = (resById(staff) || {}).name || '';
-    const back = { staff: b.staff_id, minute: (() => { const x = fromSql(b.start_utc); return x.getHours() * 60 + x.getMinutes(); })() };
-    if (undo) toast(WSL.t.undone);
-    else shopify.toast.show(WSL.t.moved(fT(a), who), { action: WSL.t.undo, onAction: () => moveBooking({ ...b, start_utc: r.start_utc, staff_id: staff }, back.staff, back.minute, true) });
+    const who = (resById(staff) || {}).name || '', x = fromSql(b.start_utc);
+    S.lastMove = undo ? null : { b: { ...b, start_utc: r.start_utc, end_utc: r.end_utc, staff_id: staff }, staff: b.staff_id, minute: x.getHours() * 60 + x.getMinutes(), text: WSL.t.moved(fT(a), who), until: Date.now() + 20000 };
+    toast(undo ? WSL.t.undone : WSL.t.moved(fT(a), who));
   } else toast(r.error === 'taken' ? WSL.t.taken : r.error === 'staff' ? WSL.t.notOffered : T.failed, true);
-  render();
+  S.quiet = true; render();
 }
 
 // Drag and drop (mouse right away; touch after a short press so the page can still scroll)
@@ -652,7 +654,8 @@ async function pickBusiness(k) {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
-  const shift = (key, days) => { const base = S[key] ? new Date(S[key] + 'T00:00:00') : dStart(new Date()); S[key] = days === 0 ? null : ymd(addD(base, days)); render(); };
+  const shift = (key, days) => { S.lastMove = null; const base = S[key] ? new Date(S[key] + 'T00:00:00') : dStart(new Date()); S[key] = days === 0 ? null : ymd(addD(base, days)); render(); };
+  if (a === 'undo-move') { const m = S.lastMove; S.lastMove = null; if (m) moveBooking(m.b, m.staff, m.minute, true); return; }
   if (a === 'biz-pick') return pickBusiness(el.dataset.k);
   if (a === 'biz-change') return chooseBusiness(true);
   if (a === 'biz-cancel') { S.view = WS_MENU[curWs()][0]; return render(); }
@@ -743,6 +746,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-now{position:absolute;left:70px;right:0;height:0;border-top:2px solid #E5484D;z-index:3;pointer-events:none}
   .bd-now span{position:absolute;left:-66px;top:-9px;background:#E5484D;color:#fff;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px}
   #bd-detail:empty{display:none}
+  .bd-undo{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0A0A0A;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;font-size:13px}
+  .bd-undo button{font:inherit;font-weight:700;color:#52D9BC;background:transparent;border:1px solid #52D9BC;border-radius:8px;padding:6px 12px;cursor:pointer}
   .bd-radio{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid #8a8a8a;margin-top:2px;box-sizing:border-box;background:#fff}
   .bd-radio.is-on{border:6px solid #0A0A0A}
   @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}.bd-sched-head,.bd-sched-body{grid-template-columns:54px repeat(var(--cols),minmax(140px,1fr));min-width:calc(54px + var(--cols) * 140px)}.bd-now{left:54px}.bd-now span{left:-52px}.bd-tl{font-size:9.5px;right:4px}.bd-sched{max-height:70vh}}
