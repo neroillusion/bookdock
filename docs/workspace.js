@@ -822,3 +822,87 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-radio.is-on{border:6px solid #0A0A0A}
   @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}.bd-sched-head,.bd-sched-body{grid-template-columns:54px repeat(var(--cols),minmax(140px,1fr));min-width:calc(54px + var(--cols) * 140px)}.bd-now{left:54px}.bd-now span{left:-52px}.bd-tl{font-size:9.5px;right:4px}.bd-sched{max-height:70vh}}
 </style>`);
+
+// ---------- Mobile smoothness (v9) ----------
+// 1) Short cache for bookings so switching tabs doesn't refetch the same data. Any write clears it.
+(function () {
+  const C = new Map(), TTL = 30000;
+  const _api = api;
+  api = async function (path, opts = {}) {
+    if (opts.method && opts.method !== 'GET') C.clear();
+    return _api(path, opts);
+  };
+  const _bookings = bookings;
+  bookings = async function (from, to) {
+    const k = sqlDate(from) + '|' + sqlDate(to), hit = C.get(k);
+    if (hit && Date.now() - hit.t < TTL) return hit.p.then(l => l.map(b => ({ ...b })));
+    const p = _bookings(from, to).catch(e => { C.delete(k); throw e; });
+    C.set(k, { t: Date.now(), p });
+    return p.then(l => l.map(b => ({ ...b })));
+  };
+  // Refresh in the background when the merchant comes back to the app
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) C.clear(); });
+})();
+
+// 2) No blank flash: keep the current screen until the new one is ready. Spinner only if it takes > 350 ms.
+(function () {
+  const _r = render;
+  render = async function () {
+    const v = $('#view'), had = !!(v && v.firstElementChild) && !S.quiet;
+    let timer = null;
+    if (had) {
+      v.style.minHeight = v.offsetHeight + 'px'; v.classList.add('bd-busy'); S.quiet = true;
+      timer = setTimeout(() => { if (v.classList.contains('bd-busy')) loadingView(); }, 350);
+    }
+    try { return await _r(); }
+    finally {
+      clearTimeout(timer);
+      v.classList.remove('bd-busy');
+      requestAnimationFrame(() => { v.style.minHeight = ''; });
+    }
+  };
+})();
+
+// 3) Tabs keep their scroll position and the selected tab is always visible.
+(function () {
+  const _rt = renderTabs;
+  renderTabs = function () {
+    const old = document.querySelector('#tabs .bd-menu'), x = old ? old.scrollLeft : 0;
+    _rt();
+    const m = document.querySelector('#tabs .bd-menu');
+    if (!m) return;
+    m.scrollLeft = x;
+    const cur = m.querySelector('[aria-current="page"]');
+    if (cur) {
+      const l = cur.offsetLeft, r = l + cur.offsetWidth;
+      if (l < m.scrollLeft + 8) m.scrollTo({ left: Math.max(0, l - 24), behavior: 'smooth' });
+      else if (r > m.scrollLeft + m.clientWidth - 8) m.scrollTo({ left: r - m.clientWidth + 24, behavior: 'smooth' });
+    }
+    const edge = () => { m.classList.toggle('is-start', m.scrollLeft < 4); m.classList.toggle('is-end', m.scrollLeft + m.clientWidth >= m.scrollWidth - 4); };
+    m.addEventListener('scroll', edge, { passive: true }); edge();
+  };
+})();
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+  html,body{background:#F1F1F1}
+  body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+  #view{transition:opacity .15s ease}
+  #view.bd-busy{opacity:.55;pointer-events:none}
+  #tabs{position:sticky;top:0;z-index:30;background:#F1F1F1;margin:0 -2px;padding:6px 2px 0}
+  .bd-menu{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;padding-bottom:10px;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%);
+            mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%)}
+  .bd-menu.is-start{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent 100%)}
+  .bd-menu.is-start.is-end,.bd-menu.is-end:not(.is-start){-webkit-mask-image:none;mask-image:none}
+  .bd-menu.is-end:not(.is-start){-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px);mask-image:linear-gradient(90deg,transparent 0,#000 18px)}
+  .bd-menu>*{scroll-snap-align:start}
+  .bd-col{background:#fff;border:1px solid #e3e3e3}
+  .bd-occ-wrap,.bd-sched{background:#fff}
+  @media (max-width:600px){
+    .bd-occ-name{min-width:96px;max-width:118px;padding:6px 8px!important;font-size:11.5px}
+    .bd-occ-t{min-width:560px}
+    .bd-occ-t th{min-width:26px}
+    .bd-kpi{font-size:19px}
+  }
+  @media (prefers-reduced-motion:reduce){#view{transition:none}}
+</style>`);
