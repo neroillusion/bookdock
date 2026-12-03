@@ -492,7 +492,7 @@ async function publicApi(req, env, url) {
       return { vehicle: 'vehicles', equipment: 'equipment', space: 'venues', property: 'stays' }[k] || 'appt';
     };
     if (want) svc.results = svc.results.filter(s => wsOf(s) === want);
-    return json({ ok: true, services: svc.results.map(s => ({ id: s.id, name: s.name, category: s.category, duration: s.duration_min, price: (s.price_cents / 100).toFixed(2), deposit: s.deposit_pct, unit: s.pricing_unit || 'fixed', min: s.min_units || 1, max: s.max_units || null, mode: s.mode || 'instant', desc: s.description || '', staff: links.results.filter(l => l.service_id === s.id).map(l => ({ id: l.id, name: l.name, kind: l.kind || 'person' })) })) });
+    return json({ ok: true, business: btypes.length === 1 ? btypes[0] : null, services: svc.results.map(s => ({ id: s.id, name: s.name, category: s.category, duration: s.duration_min, price: (s.price_cents / 100).toFixed(2), deposit: s.deposit_pct, unit: s.pricing_unit || 'fixed', min: s.min_units || 1, max: s.max_units || null, mode: s.mode || 'instant', desc: s.description || '', staff: links.results.filter(l => l.service_id === s.id).map(l => ({ id: l.id, name: l.name, kind: l.kind || 'person' })) })) });
   }
 
   const svcId = q.get('service') || body.service;
