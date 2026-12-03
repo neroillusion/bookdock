@@ -22,12 +22,18 @@ const enc = new TextEncoder();
 let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
-  try { await env.DB.prepare('SELECT onboarded, business_types, ical_token FROM shops LIMIT 1').all(); schemaReady = true; return; } catch (e) {}
+  try {
+    await env.DB.prepare('SELECT onboarded, business_types, ical_token FROM shops LIMIT 1').all();
+    await env.DB.prepare('SELECT manage_token, reminded_at, confirmed_at FROM bookings LIMIT 1').all();
+    schemaReady = true; return;
+  } catch (e) {}
   const add = (t, c) => ['AL', 'TER TABLE ', t, ' ADD COLUMN ', c].join('');
   const steps = [add('staff', 'ical_token TEXT'), add('staff', 'ical_import_url TEXT'), add('staff', 'ical_synced_at TEXT'), add('staff', 'ical_status TEXT'),
     add('shops', 'ical_token TEXT'), add('shops', 'business_types TEXT'), add('shops', 'onboarded INTEGER DEFAULT 0'),
     add('blocks', "source TEXT DEFAULT 'manual'"), add('blocks', 'external_uid TEXT'),
-    'CREATE INDEX IF NOT EXISTS staff_ical_token ON staff (ical_token)', 'CREATE INDEX IF NOT EXISTS blocks_staff_source ON blocks (staff_id, source)'];
+    add('bookings', 'manage_token TEXT'), add('bookings', 'reminded_at TEXT'), add('bookings', 'confirmed_at TEXT'),
+    'CREATE INDEX IF NOT EXISTS staff_ical_token ON staff (ical_token)', 'CREATE INDEX IF NOT EXISTS blocks_staff_source ON blocks (staff_id, source)',
+    'CREATE INDEX IF NOT EXISTS bookings_manage ON bookings (manage_token)', 'CREATE INDEX IF NOT EXISTS bookings_remind ON bookings (start_utc, reminded_at)'];
   for (const s of steps) { try { await env.DB.prepare(s).run(); } catch (e) { /* column already exists */ } }
   schemaReady = true;
 }
@@ -43,6 +49,7 @@ export default {
       if (p === '/webhooks/orders-paid') return await ordersPaid(req, env);
       if (p === '/webhooks/uninstalled') return await uninstalled(req, env);
       if (p.startsWith('/ical/')) return await icalFeed(env, p);
+      if (p.startsWith('/m/')) return await managePage(req, env, url);
       if (p.startsWith('/api/public/')) return cors(await publicApi(req, env, url));
       if (p === '/api/session' || p.startsWith('/api/admin/')) return cors(await adminApi(req, env, url));
       if (p === '/support' || p === '/privacy') return new Response(PAGES[p.slice(1)], { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -53,7 +60,8 @@ export default {
     }
   },
   // Every 30 minutes: import busy times from connected calendars (Google, Outlook, Apple, Airbnb, VRBO, Booking.com).
-  async scheduled(event, env, ctx) { ctx.waitUntil(ensureSchema(env).then(() => syncAllCalendars(env)));
+  // Also sends the 24-hour reminder emails.
+  async scheduled(event, env, ctx) { ctx.waitUntil(ensureSchema(env).then(() => Promise.allSettled([syncAllCalendars(env), sendReminders(env)])));
   }
 };
 
@@ -332,6 +340,12 @@ async function adminApi(req, env, url) {
     if (body.email) await sendConfirmation(env, { id, shop, customer_name: body.name, customer_email: body.email, start_utc: sqlTime(a), end_utc: sqlTime(z), service_name: service.name });
     return json({ ok: true, id });
   }
+  if (p === '/api/admin/bookings/link' && m === 'GET') {
+    // Private link where the customer can confirm, change or cancel (to copy and send by text)
+    const b = await db.prepare('SELECT id, manage_token FROM bookings WHERE id = ? AND shop = ?').bind(url.searchParams.get('id'), shop).first();
+    if (!b) return json({ ok: false, error: 'not_found' }, 404);
+    return json({ ok: true, url: `${PUBLIC_URL}/m/${await manageToken(db, b)}` });
+  }
   if (p === '/api/admin/bookings' && m === 'PATCH' && (body.start || body.staff) && !body.status) {
     // Move an appointment to another time and/or team member (drag and drop in the schedule)
     const b = await db.prepare('SELECT * FROM bookings WHERE id = ? AND shop = ?').bind(body.id, shop).first();
@@ -584,19 +598,130 @@ function ics(b) {
     `DTSTART:${f(b.start_utc)}`, `DTEND:${f(b.end_utc)}`, `SUMMARY:${b.service_name}`, 'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio de tu cita', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 
-async function sendConfirmation(env, b) {
-  if (!env.RESEND_API_KEY || !b.customer_email) return; // sin proveedor configurado, no se envía
-  const when = new Date(fromSql(b.start_utc)).toLocaleString('es-PR', { timeZone: 'America/Puerto_Rico', dateStyle: 'full', timeStyle: 'short' });
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM, to: [b.customer_email], subject: `Tu cita está confirmada: ${b.service_name}`,
-      html: `<p>Hola ${b.customer_name},</p><p>Tu cita de <b>${b.service_name}</b> quedó confirmada para el <b>${when}</b>.</p><p>Abre el archivo adjunto para añadirla a tu calendario.</p>`,
-      attachments: [{ filename: 'cita.ics', content: btoa(unescape(encodeURIComponent(ics(b)))) }]
-    })
-  });
+// ---------- customer emails (EN first, ES second) and the "manage my booking" page ----------
+const PUBLIC_URL = 'https://bookdock-api.divine-dust-049c.workers.dev';
+const hEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const BIZ_WORD = {   // what to call a booking, by type of business: [en, es]
+  appt: ['appointment', 'cita'], vehicles: ['rental', 'alquiler'], equipment: ['rental', 'alquiler'], stays: ['stay', 'estadía'], longterm: ['lease', 'alquiler'], venues: ['reservation', 'reserva']
+};
+const wsOfType = t => (['barber', 'salon', 'nails', 'spa'].includes(t) ? 'appt' : t) || 'appt';
+async function shopInfo(db, shop) {
+  const r = await db.prepare('SELECT tz_offset_min, business_types FROM shops WHERE shop = ?').bind(shop).first();
+  let t = []; try { t = JSON.parse((r && r.business_types) || '[]') || []; } catch (e) {}
+  return { tz: r ? r.tz_offset_min : -240, ws: wsOfType(t.length === 1 ? t[0] : null), name: shop.replace('.myshopify.com', '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) };
 }
+function fmtWhen(ms, tz, lang) {
+  return new Date(ms + tz * 6e4).toLocaleString(lang === 'es' ? 'es-PR' : 'en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+async function manageToken(db, b) {
+  if (b.manage_token) return b.manage_token;
+  const t = token();
+  await db.prepare('UPDATE bookings SET manage_token = ? WHERE id = ? AND manage_token IS NULL').bind(t, b.id).run();
+  const r = await db.prepare('SELECT manage_token FROM bookings WHERE id = ?').bind(b.id).first();
+  return (r && r.manage_token) || t;
+}
+async function sendEmail(env, to, subject, html, attach) {
+  if (!env.RESEND_API_KEY || !to) return false;   // no email provider yet: nothing is sent
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, html, attachments: attach ? [attach] : undefined })
+  });
+  return r.ok;
+}
+function emailShell(blocks) {
+  return `<div style="font-family:Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0A0A0A;line-height:1.5">${blocks.join('<hr style="border:0;border-top:1px solid #e5e5e5;margin:28px 0">')}<p style="color:#8a8a8a;font-size:12px;margin-top:28px">Bookings by BookDock</p></div>`;
+}
+const btn = (href, text, primary) => `<a href="${href}" style="display:inline-block;margin:4px 6px 4px 0;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:700;${primary ? 'background:#12A386;color:#fff' : 'border:1px solid #cfcfcf;color:#0A0A0A'}">${text}</a>`;
+async function bookingEmail(env, b, kind) {
+  const db = env.DB, info = await shopInfo(db, b.shop), w = BIZ_WORD[info.ws] || BIZ_WORD.appt;
+  const t = await manageToken(db, b), link = `${PUBLIC_URL}/m/${t}`, start = fromSql(b.start_utc);
+  const L = lang => {
+    const es = lang === 'es', when = fmtWhen(start, info.tz, lang), word = es ? w[1] : w[0];
+    const title = kind === 'reminder'
+      ? (es ? `Recordatorio: tu ${word} es mañana` : `Reminder: your ${word} is tomorrow`)
+      : (es ? `Tu ${word} está confirmada` : `Your ${word} is confirmed`);
+    return `<div lang="${lang}"><h2 style="margin:0 0 8px">${title}</h2>
+      <p>${es ? 'Hola' : 'Hi'} ${hEsc(b.customer_name)},</p>
+      <p><b>${hEsc(b.service_name)}</b>${b.staff_name ? ` · ${hEsc(b.staff_name)}` : ''}<br>${hEsc(when)}<br>${hEsc(info.name)}</p>
+      <p>${kind === 'reminder' ? btn(link + '?do=confirm&lang=' + lang, es ? 'Confirmo que voy' : "I'll be there", true) : ''}${btn(link + '?lang=' + lang, es ? 'Cambiar o cancelar' : 'Change or cancel')}</p></div>`;
+  };
+  const subject = kind === 'reminder' ? `Reminder · Recordatorio: ${b.service_name}` : `Confirmed · Confirmada: ${b.service_name}`;
+  const attach = kind === 'confirm' ? { filename: 'booking.ics', content: btoa(unescape(encodeURIComponent(ics(b)))) } : null;
+  return sendEmail(env, b.customer_email, subject, emailShell([L('en'), L('es')]), attach);
+}
+async function sendConfirmation(env, b) {
+  if (!b.customer_email) return;
+  try { await bookingEmail(env, b, 'confirm'); } catch (e) {}
+}
+// Every 30 min (cron): one reminder per booking, about 24 hours before it starts.
+async function sendReminders(env) {
+  if (!env.RESEND_API_KEY) return;
+  const now = Date.now();
+  const r = await env.DB.prepare(`SELECT b.*, s.name AS service_name, st.name AS staff_name FROM bookings b JOIN services s ON s.id = b.service_id JOIN staff st ON st.id = b.staff_id
+    WHERE b.status IN ('confirmada','pendiente_deposito') AND b.reminded_at IS NULL AND b.customer_email IS NOT NULL AND b.customer_email != '' AND b.start_utc >= ? AND b.start_utc < ? LIMIT 40`)
+    .bind(sqlTime(now + 20 * 36e5), sqlTime(now + 26 * 36e5)).all();
+  for (const b of r.results) {
+    try { if (await bookingEmail(env, b, 'reminder')) await env.DB.prepare('UPDATE bookings SET reminded_at = ? WHERE id = ?').bind(sqlTime(now), b.id).run(); } catch (e) {}
+  }
+}
+
+// Customer page from the email link: confirm, change the time (same team member) or cancel.
+async function managePage(req, env, url) {
+  const db = env.DB, tok = url.pathname.split('/')[2] || '';
+  const lang = (url.searchParams.get('lang') || (req.headers.get('Accept-Language') || '').slice(0, 2)) === 'es' ? 'es' : 'en', es = lang === 'es';
+  const T = es
+    ? { title: 'Tu reserva', notFound: 'No encontramos esta reserva. Puede que el enlace haya cambiado.', confirm: 'Confirmo que voy', confirmed: '¡Gracias! Confirmaste tu asistencia.', change: 'Cambiar la hora', cancel: 'Cancelar', cancelQ: '¿Seguro que quieres cancelar?', cancelled: 'Tu reserva fue cancelada.', moved: 'Listo. Tu nueva hora es', pick: 'Escoge un día', times: 'Horas disponibles', none: 'No hay horas libres ese día. Prueba otro.', late: 'Ya no se puede cambiar ni cancelar en línea (menos de 2 horas). Comunícate con el negocio.', closed: 'Esta reserva ya no se puede cambiar.', back: 'Volver', status: { solicitud: 'Solicitud enviada', confirmada: 'Confirmada', pendiente_deposito: 'Esperando depósito', cancelada: 'Cancelada', completada: 'Completada', no_show: 'No llegó', llego: 'Llegó', en_servicio: 'En curso' }, rangeNote: 'Para cambiar las fechas, comunícate con el negocio.' }
+    : { title: 'Your booking', notFound: "We couldn't find this booking. The link may have changed.", confirm: "I'll be there", confirmed: 'Thanks! You confirmed you are coming.', change: 'Change the time', cancel: 'Cancel', cancelQ: 'Are you sure you want to cancel?', cancelled: 'Your booking was cancelled.', moved: 'Done. Your new time is', pick: 'Pick a day', times: 'Available times', none: 'No times left that day. Try another one.', late: 'It can no longer be changed or cancelled online (less than 2 hours). Please contact the business.', closed: 'This booking can no longer be changed.', back: 'Back', status: { solicitud: 'Request sent', confirmada: 'Confirmed', pendiente_deposito: 'Awaiting deposit', cancelada: 'Cancelled', completada: 'Completed', no_show: 'No-show', llego: 'Arrived', en_servicio: 'In progress' }, rangeNote: 'To change the dates, please contact the business.' };
+  const page = (body, code = 200) => new Response(`<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${T.title} · BookDock</title>
+    <style>body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f6f7f7;color:#0A0A0A}main{max-width:480px;margin:0 auto;padding:24px 18px}.card{background:#fff;border:1px solid #e5e5e5;border-radius:16px;padding:20px;margin-bottom:14px}h1{font-size:22px;margin:0 0 4px}.muted{color:#6b6b6b}.badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#E9FBF6;color:#0d7a64}.badge.x{background:#f1f1f1;color:#6b6b6b}button,.b{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:700;font-size:16px;padding:14px;border-radius:12px;border:1px solid #d4d4d4;background:#fff;color:#0A0A0A;margin-top:10px;cursor:pointer;text-align:center;text-decoration:none}button.p{background:#12A386;border-color:#12A386;color:#fff}button.d{color:#B42318}.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.slots button{margin:0;font-size:14px;padding:11px 4px}input[type=date]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid #d4d4d4;border-radius:12px}.ok{background:#E9FBF6;border-color:#9FE8D6}</style>
+    <main>${body}<p class="muted" style="text-align:center;font-size:12px">Bookings by BookDock</p></main></html>`, { status: code, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (!/^[a-f0-9]{40,80}$/.test(tok)) return page(`<div class="card">${T.notFound}</div>`, 404);
+  const b = await db.prepare('SELECT b.*, s.name AS service_name, s.pricing_unit, st.name AS staff_name FROM bookings b JOIN services s ON s.id = b.service_id JOIN staff st ON st.id = b.staff_id WHERE b.manage_token = ?').bind(tok).first();
+  if (!b) return page(`<div class="card">${T.notFound}</div>`, 404);
+  const info = await shopInfo(db, b.shop), start = fromSql(b.start_utc), len = fromSql(b.end_utc) - start;
+  const open = ['confirmada', 'pendiente_deposito', 'solicitud'].includes(b.status), late = start - Date.now() < 2 * 36e5, range = ['day', 'night', 'month'].includes(b.pricing_unit);
+  const form = (action, label, cls, extra = '') => `<form method="post"><input type="hidden" name="action" value="${action}">${extra}<button class="${cls}" type="submit"${action === 'cancel' ? ` onclick="return confirm('${T.cancelQ}')"` : ''}>${label}</button></form>`;
+  let msg = '';
+  const doNow = req.method === 'POST' ? null : url.searchParams.get('do');
+  if (req.method === 'POST' || doNow === 'confirm') {
+    const f = req.method === 'POST' ? await req.formData() : new Map([['action', 'confirm']]);
+    const action = f.get('action');
+    if (!open) msg = T.closed;
+    else if (action === 'confirm') { await db.prepare('UPDATE bookings SET confirmed_at = ? WHERE id = ?').bind(sqlTime(Date.now()), b.id).run(); msg = T.confirmed; }
+    else if (late) msg = T.late;
+    else if (action === 'cancel') { await db.prepare("UPDATE bookings SET status = 'cancelada' WHERE id = ?").bind(b.id).run(); b.status = 'cancelada'; msg = T.cancelled; }
+    else if (action === 'move' && !range) {
+      const want = String(f.get('start') || ''), date = want.slice(0, 10);
+      const service = await db.prepare('SELECT * FROM services WHERE id = ?').bind(b.service_id).first();
+      const ok = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(want) && (await slotsFor(env, b.shop, service, [b.staff_id], localDate(fromSql(want), info.tz))).some(s => s.start === want);
+      if (ok) { const a = fromSql(want); await db.prepare('UPDATE bookings SET start_utc = ?, end_utc = ?, reminded_at = NULL WHERE id = ?').bind(sqlTime(a), sqlTime(a + len), b.id).run(); b.start_utc = sqlTime(a); msg = `${T.moved} ${hEsc(fmtWhen(a, info.tz, lang))}.`; }
+      else msg = T.none;
+      void date;
+    }
+  }
+  const when = fmtWhen(fromSql(b.start_utc), info.tz, lang);
+  let body = `<div class="card"><span class="badge${open ? '' : ' x'}">${T.status[b.status] || b.status}</span><h1 style="margin-top:10px">${hEsc(b.service_name)}</h1>
+    <div class="muted">${hEsc(when)}<br>${hEsc(b.staff_name)} · ${hEsc(info.name)}</div></div>`;
+  if (msg) body += `<div class="card ok">${msg}</div>`;
+  if (open && !late) {
+    const pick = url.searchParams.get('date');
+    if (url.searchParams.get('change') !== null || pick) {
+      if (range) body += `<div class="card">${T.rangeNote}</div>`;
+      else {
+        const service = await db.prepare('SELECT * FROM services WHERE id = ?').bind(b.service_id).first();
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(pick || '') ? pick : localDate(fromSql(b.start_utc), info.tz);
+        const slots = (await slotsFor(env, b.shop, service, [b.staff_id], day)).filter(s => s.start !== b.start_utc);
+        body += `<div class="card"><form method="get"><input type="hidden" name="lang" value="${lang}"><label class="muted">${T.pick}</label><input type="date" name="date" value="${day}" min="${localDate(Date.now(), info.tz)}" onchange="this.form.submit()"></form>
+          <p class="muted" style="margin:14px 0 8px">${T.times}</p>${slots.length ? `<div class="slots">${slots.map(s => `<form method="post"><input type="hidden" name="action" value="move"><input type="hidden" name="start" value="${s.start}"><button type="submit">${s.label}</button></form>`).join('')}</div>` : `<p>${T.none}</p>`}
+          <a class="b" href="?lang=${lang}">${T.back}</a></div>`;
+      }
+    } else {
+      body += `<div class="card">${b.confirmed_at || msg === T.confirmed ? '' : form('confirm', T.confirm, 'p')}${range ? '' : `<a class="b" href="?change&lang=${lang}">${T.change}</a>`}${form('cancel', T.cancel, 'd')}</div>`;
+    }
+  } else if (open && late) body += `<div class="card">${T.late}</div>`;
+  return page(body);
+}
+const localDate = (ms, tz) => new Date(ms + tz * 6e4).toISOString().slice(0, 10);
 
 // ---------- calendars (iCal) ----------
 // Export: any calendar app (Google, Outlook, Apple) subscribes to a private feed URL.
