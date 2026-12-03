@@ -332,6 +332,7 @@ async function renderCalendars() {
   const c = await api('/api/admin/calendars');
   if (!c.ok) { v.innerHTML = `<s-section><s-banner tone="critical">${T.failed}</s-banner></s-section>`; return; }
   S.cal = c;
+  if (typeof curWs === 'function' && typeof wsData === 'function') { const w = curWs(); if (w && w !== 'all') { const ids = new Set(wsData(w).staff.map(r => r.id)); c.resources = c.resources.filter(r => ids.has(r.id)); } }
   v.innerHTML = `<s-stack gap="base">
     <s-section heading="${CAL.exportTitle}"><s-stack gap="base"><s-paragraph color="subdued">${CAL.exportText}</s-paragraph>
       <s-box padding="base" border="base" borderRadius="base"><s-stack gap="small-200"><s-text type="strong">${CAL.all}</s-text>${calLinks(c.shopFeed, 'BookDock')}</s-stack></s-box>
