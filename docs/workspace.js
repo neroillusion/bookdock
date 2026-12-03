@@ -220,7 +220,7 @@ renderTabs = function () {
   const pg = $('#page'); if (pg) pg.setAttribute('heading', 'BookDock · ' + bizName());
   $('#tabs').innerHTML = `<div class="bd-menu">${WS_MENU[w].map(k => `<s-button data-act="tab" data-k="${k}" variant="${S.view === k ? 'secondary' : 'tertiary'}" ${S.view === k ? 'aria-current="page"' : ''}>${esc(mLabel(w, k))}</s-button>`).join('')}
     <s-badge tone="info">${esc(S.planLabel)}</s-badge></div>`;
-  const pa = $('#pa'); if (pa) { pa.textContent = WSL.pa[w] || T.newBooking; pa.hidden = false; }
+  const pa = $('#pa'); if (pa) { pa.textContent = WSL.pa[w] || T.newBooking; pa.hidden = false; pa.style.display = ''; }
 };
 
 // ---------- views ----------
@@ -507,7 +507,7 @@ async function offView(w, v) {
 // ---------- choose the one business (first time, or to change it) ----------
 function chooseBusiness(canCancel) {
   S.view = 'choose'; S.edit = null;
-  $('#tabs').innerHTML = ''; $('#pa').hidden = true;
+  $('#tabs').innerHTML = ''; $('#pa').hidden = true; $('#pa').style.display = 'none';
   const pg = $('#page'); if (pg) pg.setAttribute('heading', 'BookDock');
   const cur = bizType(), groups = {};
   for (const k of ORDER) (groups[GROUP[k]] = groups[GROUP[k]] || []).push(k);

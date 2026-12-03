@@ -62,7 +62,7 @@ const GROUP = { barber: 'appt', salon: 'appt', nails: 'appt', spa: 'appt', vehic
 function startWizard(again) {
   S.wiz = { i: 0, types: [], again: !!again, data: {} };
   S.view = 'wizard';
-  $('#tabs').innerHTML = ''; $('#pa').hidden = true;
+  $('#tabs').innerHTML = ''; $('#pa').hidden = true; $('#pa').style.display = 'none';
   renderWizard();
 }
 function wizSteps() {
@@ -301,7 +301,7 @@ async function wizardClick(el) {
     if (S.wiz.i === steps.length - 2) { await wizFinish(); return true; }
     S.wiz.i++; renderWizard(); window.scrollTo(0, 0); return true;
   }
-  if (act === 'wz-go') { S.wiz = null; S.view = el.dataset.k; $('#pa').hidden = false; await load(); return true; }
+  if (act === 'wz-go') { S.wiz = null; S.view = el.dataset.k; $('#pa').hidden = false; $('#pa').style.display = ''; await load(); return true; }
   return false;
 }
 
