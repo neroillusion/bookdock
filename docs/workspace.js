@@ -901,30 +901,122 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 })();
 
-// 4) Booking email (Settings): customers see the business name and their replies go to the business, never to BookDock.
+// 4) Customer notifications, free: each business sends from its OWN email (app password), and can always
+//    message customers from its own phone (WhatsApp, text or email) with one tap. wa.me links are free: no WhatsApp Business API. BookDock never sends from a shared account.
 (function () {
-  const L = LANG === 'es'
-    ? { h: 'Email de reservas', help: 'Tus clientes reciben la confirmación y el recordatorio con el nombre de tu negocio. Si responden, la respuesta te llega a este email.', label: 'Email del negocio', def: 'Si lo dejas vacío usamos el email de tu tienda', save: 'Guardar', bad: 'Escribe un email válido.' }
-    : { h: 'Booking email', help: 'Your customers get the confirmation and the reminder with your business name. When they reply, it comes to this email.', label: 'Business email', def: 'Leave it empty to use your store email', save: 'Save', bad: 'Enter a valid email.' };
-  const _r = render;
-  render = async function () { const out = await _r(); if (S.view === 'settings') inject(); return out; };
-  function inject() {
-    const v = $('#view'); if (!v || document.getElementById('bd-be')) return;
-    const sh = (S.data && S.data.shop) || {}, stack = v.querySelector('s-stack'); if (!stack) return;
-    const html = `<s-section heading="${L.h}"><s-stack gap="base"><s-paragraph color="subdued">${L.help}</s-paragraph>
-      <s-email-field id="bd-be" label="${L.label}" value="${esc(sh.booking_email || '')}" placeholder="${esc(sh.email || '')}" details="${esc(L.def + (sh.email ? ': ' + sh.email : '.'))}"></s-email-field>
-      <s-stack direction="inline"><s-button data-act="be-save" variant="primary">${L.save}</s-button></s-stack></s-stack></s-section>`;
-    if (stack.firstElementChild) stack.firstElementChild.insertAdjacentHTML('afterend', html); else stack.insertAdjacentHTML('afterbegin', html);
+  const es = LANG === 'es';
+  const P = [
+    ['gmail', 'Gmail / Google Workspace', 'https://myaccount.google.com/apppasswords', es ? 'Activa la verificación en 2 pasos y crea una contraseña de aplicación.' : 'Turn on 2-Step Verification and create an app password.'],
+    ['yahoo', 'Yahoo', 'https://login.yahoo.com/account/security', es ? 'En Seguridad, genera una contraseña de aplicación.' : 'In Security, generate an app password.'],
+    ['icloud', 'iCloud', 'https://account.apple.com', es ? 'En Inicio de sesión y seguridad › Contraseñas de apps.' : 'In Sign-In and Security › App-Specific Passwords.'],
+    ['zoho', 'Zoho Mail', 'https://accounts.zoho.com/home#security/app_password', es ? 'Crea una contraseña de aplicación en Seguridad.' : 'Create an app password in Security.'],
+    ['godaddy', 'GoDaddy (Microsoft 365 no)', '', es ? 'Usa la contraseña de tu buzón de GoDaddy.' : 'Use your GoDaddy mailbox password.'],
+    ['outlook', 'Outlook / Hotmail', 'https://account.microsoft.com/security', es ? 'Crea una contraseña de aplicación. Algunas cuentas de Microsoft ya no lo permiten.' : 'Create an app password. Some Microsoft accounts no longer allow it.'],
+    ['custom', es ? 'Otro (servidor SMTP)' : 'Other (SMTP server)', '', es ? 'Pide a tu proveedor el servidor SMTP y el puerto (465 o 587).' : 'Ask your provider for the SMTP server and port (465 or 587).']
+  ];
+  const L = es ? {
+    h: 'Avisos a tus clientes', intro: 'Las confirmaciones y los recordatorios salen desde tu propio email, gratis. Las respuestas de tus clientes te llegan a ti.',
+    on: 'Enviando desde', bad: 'La contraseña de tu email dejó de funcionar. Vuelve a conectarlo para que salgan los avisos.',
+    prov: 'Tu email es de', email: 'Tu email', pass: 'Contraseña de aplicación', passHelp: 'No es tu contraseña normal. Se guarda cifrada.', how: 'Cómo crearla',
+    host: 'Servidor SMTP', port: 'Puerto', connect: 'Conectar y enviar prueba', change: 'Cambiar', off: 'Desconectar', testing: 'Probando…',
+    ok: 'Conectado. Te enviamos un email de prueba.', offDone: 'Email desconectado.',
+    err: { auth: 'El email o la contraseña de aplicación no es correcta.', connect: 'No pudimos conectar con el servidor de email.', smtp: 'El servidor de email rechazó el envío.', input: 'Revisa el email y la contraseña.', server: 'Revisa el servidor y el puerto.', nokey: 'El envío de emails todavía no está activo en BookDock.' },
+    none: 'Sin email conectado tus clientes no reciben avisos automáticos, pero puedes escribirles desde cada reserva por WhatsApp, texto o email.'
+  } : {
+    h: 'Customer notifications', intro: 'Confirmations and reminders are sent from your own email, for free. Customer replies come to you.',
+    on: 'Sending from', bad: 'Your email password stopped working. Reconnect it so notifications go out.',
+    prov: 'Your email is with', email: 'Your email', pass: 'App password', passHelp: 'Not your normal password. Stored encrypted.', how: 'How to create it',
+    host: 'SMTP server', port: 'Port', connect: 'Connect and send a test', change: 'Change', off: 'Disconnect', testing: 'Testing…',
+    ok: 'Connected. We sent you a test email.', offDone: 'Email disconnected.',
+    err: { auth: 'The email or app password is not correct.', connect: "We couldn't reach the email server.", smtp: 'The email server refused to send.', input: 'Check the email and password.', server: 'Check the server and port.', nokey: 'Email sending is not active in BookDock yet.' },
+    none: 'Without a connected email your customers get no automatic notifications, but you can message them from each booking by WhatsApp, text or email.'
+  };
+  let editing = false;
+  const sh = () => (S.data && S.data.shop) || {};
+  function section() {
+    const s = sh(), cur = P.find(x => x[0] === (s.smtp_provider || 'gmail')) || P[0];
+    if (s.smtp_email && !editing) return `<s-section heading="${L.h}" id="bd-notify"><s-stack gap="base">
+      ${s.smtp_status === 'auth' ? `<s-banner tone="critical">${L.bad}</s-banner>` : ''}
+      <s-stack direction="inline" gap="small-200" alignItems="center"><s-badge tone="${s.smtp_status === 'auth' ? 'critical' : 'success'}">${s.smtp_status === 'auth' ? '!' : '✓'}</s-badge><s-text>${L.on} <b>${esc(s.smtp_email)}</b></s-text></s-stack>
+      <s-paragraph color="subdued">${L.intro}</s-paragraph>
+      <s-stack direction="inline" gap="small-200"><s-button data-act="nt-edit">${L.change}</s-button><s-button tone="critical" variant="tertiary" data-act="nt-off">${L.off}</s-button></s-stack></s-stack></s-section>`;
+    return `<s-section heading="${L.h}" id="bd-notify"><s-stack gap="base">
+      <s-paragraph color="subdued">${L.intro}</s-paragraph>
+      <s-select id="nt-prov" label="${L.prov}">${P.map(x => `<s-option value="${x[0]}" ${x[0] === cur[0] ? 'selected' : ''}>${esc(x[1])}</s-option>`).join('')}</s-select>
+      <div id="nt-help">${help(cur[0])}</div>
+      <div id="nt-srv" ${cur[0] === 'custom' ? '' : 'hidden'}><s-stack direction="inline" gap="base"><s-text-field id="nt-host" label="${L.host}" placeholder="smtp.example.com"></s-text-field><s-select id="nt-port" label="${L.port}"><s-option value="465">465</s-option><s-option value="587">587</s-option></s-select></s-stack></div>
+      <s-email-field id="nt-email" label="${L.email}" value="${esc(s.smtp_email || '')}"></s-email-field>
+      <s-password-field id="nt-pass" label="${L.pass}" details="${L.passHelp}" autocomplete="off"></s-password-field>
+      <div id="nt-msg"></div>
+      <s-stack direction="inline" gap="small-200"><s-button variant="primary" data-act="nt-connect">${L.connect}</s-button></s-stack>
+      ${s.smtp_email ? '' : `<s-paragraph color="subdued">${L.none}</s-paragraph>`}</s-stack></s-section>`;
   }
-  document.addEventListener('click', async e => {
-    const el = e.target.closest('[data-act="be-save"]'); if (!el) return;
-    const f = document.getElementById('bd-be'), val = String((f && f.value) || '').trim();
-    if (val && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(val)) { f.setAttribute('error', L.bad); return; }
-    if (f) f.removeAttribute('error');
-    const r = await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ booking_email: val }) });
-    if (r.ok && S.data && S.data.shop) S.data.shop.booking_email = val ? val.toLowerCase() : null;
-    toast(r.ok ? T.saved : T.failed, !r.ok);
+  function help(k) {
+    const x = P.find(y => y[0] === k) || P[0];
+    return `<s-text color="subdued">${esc(x[3])}${x[2] ? ` <s-link href="${x[2]}" target="_blank">${L.how}</s-link>` : ''}</s-text>`;
+  }
+  function inject() {
+    const v = $('#view'); if (!v) return;
+    const old = document.getElementById('bd-notify');
+    if (old) { old.outerHTML = section(); return; }
+    const stack = v.querySelector('s-stack'); if (!stack) return;
+    if (stack.firstElementChild) stack.firstElementChild.insertAdjacentHTML('afterend', section()); else stack.insertAdjacentHTML('afterbegin', section());
+  }
+  const _r = render;
+  render = async function () { const out = await _r(); if (S.view === 'settings') inject(); else editing = false; return out; };
+  const val = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'nt-prov') return;
+    const k = e.target.value; document.getElementById('nt-help').innerHTML = help(k);
+    document.getElementById('nt-srv').hidden = k !== 'custom';
   });
+  document.addEventListener('click', async e => {
+    const el = e.target.closest('[data-act^="nt-"]'); if (!el) return;
+    const a = el.dataset.act;
+    if (a === 'nt-edit') { editing = true; return inject(); }
+    if (a === 'nt-off') {
+      const r = await api('/api/admin/email', { method: 'DELETE' });
+      if (r.ok) Object.assign(sh(), { smtp_email: null, smtp_provider: null, smtp_status: null });
+      toast(r.ok ? L.offDone : T.failed, !r.ok); editing = false; return inject();
+    }
+    if (a === 'nt-connect') {
+      const msg = document.getElementById('nt-msg'), body = { provider: val('nt-prov') || 'gmail', email: val('nt-email'), password: val('nt-pass') };
+      if (body.provider === 'custom') { body.host = val('nt-host'); body.port = +(val('nt-port') || 465); }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email) || !body.password) { msg.innerHTML = `<s-banner tone="critical">${L.err.input}</s-banner>`; return; }
+      el.setAttribute('loading', ''); el.setAttribute('disabled', ''); msg.innerHTML = `<s-text color="subdued">${L.testing}</s-text>`;
+      const r = await api('/api/admin/email', { method: 'POST', body: JSON.stringify(body) });
+      el.removeAttribute('loading'); el.removeAttribute('disabled');
+      if (!r.ok) { msg.innerHTML = `<s-banner tone="critical">${L.err[r.error] || T.failed}</s-banner>`; return; }
+      Object.assign(sh(), { smtp_email: r.email, smtp_provider: body.provider, smtp_status: 'ok' });
+      editing = false; toast(L.ok); inject();
+    }
+  });
+
+  // One-tap messages from the business's phone, in every booking detail.
+  const M = es ? { wa: 'WhatsApp', sms: 'Texto', mail: 'Email', title: 'Escribirle', word: { appt: 'cita' }, other: 'reserva',
+    text: (n, biz, word, svc, when, link) => `Hola ${n}, te escribimos de ${biz}. Tu ${word} de ${svc} es el ${when}.${link ? ` Para confirmar, cambiar o cancelar: ${link}` : ''}` }
+    : { wa: 'WhatsApp', sms: 'Text', mail: 'Email', title: 'Message', word: { appt: 'appointment' }, other: 'booking',
+    text: (n, biz, word, svc, when, link) => `Hi ${n}, this is ${biz}. Your ${word} for ${svc} is on ${when}.${link ? ` To confirm, change or cancel: ${link}` : ''}` };
+  const digits = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10) d = '1' + d; return d.length >= 11 ? d : ''; };
+  const _sd = showDetail;
+  showDetail = function (b) {
+    _sd(b);
+    const el = document.getElementById('bd-detail'); if (!el || !b) return;
+    const box = el.querySelector('s-stack'); if (!box) return;
+    const ph = digits(b.customer_phone), em = b.customer_email;
+    if (!ph && !em) return;
+    box.insertAdjacentHTML('beforeend', `<s-stack direction="inline" gap="small-200" alignItems="center" id="bd-msg-${b.id}"><s-text color="subdued">${M.title}:</s-text>
+      ${ph ? `<s-button data-msg="wa" disabled>${M.wa}</s-button><s-button data-msg="sms" disabled>${M.sms}</s-button>` : ''}${em ? `<s-button data-msg="mail" disabled>${M.mail}</s-button>` : ''}</s-stack>`);
+    const row = document.getElementById('bd-msg-' + b.id);
+    const fill = link => {
+      const a = fromSql(b.start_utc), biz = sh().name || bizName() || 'BookDock', word = M.word[curWs()] || M.other;
+      const t = M.text(b.customer_name || '', biz, word, b.service_name || '', `${fD(a)}, ${fT(a)}`, link);
+      const set = (k, href) => { const x = row.querySelector(`[data-msg="${k}"]`); if (x) { x.setAttribute('href', href); x.setAttribute('target', '_blank'); x.removeAttribute('disabled'); } };
+      if (ph) { set('wa', `https://wa.me/${ph}?text=${encodeURIComponent(t)}`); set('sms', `sms:+${ph}?&body=${encodeURIComponent(t)}`); }
+      if (em) set('mail', `mailto:${encodeURIComponent(em)}?subject=${encodeURIComponent(biz)}&body=${encodeURIComponent(t)}`);
+    };
+    api('/api/admin/bookings/link?id=' + encodeURIComponent(b.id)).then(r => fill(r && r.ok ? r.url : '')).catch(() => fill(''));
+  };
 })();
 
 document.head.insertAdjacentHTML('beforeend', `<style>
