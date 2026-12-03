@@ -901,6 +901,32 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 })();
 
+// 4) Booking email (Settings): customers see the business name and their replies go to the business, never to BookDock.
+(function () {
+  const L = LANG === 'es'
+    ? { h: 'Email de reservas', help: 'Tus clientes reciben la confirmación y el recordatorio con el nombre de tu negocio. Si responden, la respuesta te llega a este email.', label: 'Email del negocio', def: 'Si lo dejas vacío usamos el email de tu tienda', save: 'Guardar', bad: 'Escribe un email válido.' }
+    : { h: 'Booking email', help: 'Your customers get the confirmation and the reminder with your business name. When they reply, it comes to this email.', label: 'Business email', def: 'Leave it empty to use your store email', save: 'Save', bad: 'Enter a valid email.' };
+  const _r = render;
+  render = async function () { const out = await _r(); if (S.view === 'settings') inject(); return out; };
+  function inject() {
+    const v = $('#view'); if (!v || document.getElementById('bd-be')) return;
+    const sh = (S.data && S.data.shop) || {}, stack = v.querySelector('s-stack'); if (!stack) return;
+    const html = `<s-section heading="${L.h}"><s-stack gap="base"><s-paragraph color="subdued">${L.help}</s-paragraph>
+      <s-email-field id="bd-be" label="${L.label}" value="${esc(sh.booking_email || '')}" placeholder="${esc(sh.email || '')}" details="${esc(L.def + (sh.email ? ': ' + sh.email : '.'))}"></s-email-field>
+      <s-stack direction="inline"><s-button data-act="be-save" variant="primary">${L.save}</s-button></s-stack></s-stack></s-section>`;
+    if (stack.firstElementChild) stack.firstElementChild.insertAdjacentHTML('afterend', html); else stack.insertAdjacentHTML('afterbegin', html);
+  }
+  document.addEventListener('click', async e => {
+    const el = e.target.closest('[data-act="be-save"]'); if (!el) return;
+    const f = document.getElementById('bd-be'), val = String((f && f.value) || '').trim();
+    if (val && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(val)) { f.setAttribute('error', L.bad); return; }
+    if (f) f.removeAttribute('error');
+    const r = await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ booking_email: val }) });
+    if (r.ok && S.data && S.data.shop) S.data.shop.booking_email = val ? val.toLowerCase() : null;
+    toast(r.ok ? T.saved : T.failed, !r.ok);
+  });
+})();
+
 document.head.insertAdjacentHTML('beforeend', `<style>
   html,body{background:#F1F1F1}
   body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
