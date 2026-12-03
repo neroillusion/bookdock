@@ -440,7 +440,9 @@ document.addEventListener('click', async e => {
   if (a === 'copy-link') {
     const r = await api('/api/admin/bookings/link?id=' + encodeURIComponent(el.dataset.id));
     if (!r.ok) return toast(T.failed, true);
-    try { await navigator.clipboard.writeText(r.url); toast(t.linkCopied); } catch (err) { window.prompt(t.copyLink, r.url); }
+    const box = el.closest('s-box') || document.getElementById('bd-detail');
+    if (box && !box.querySelector('.bd-link-out')) box.insertAdjacentHTML('beforeend', `<input class="bd-link-out" readonly value="${esc(r.url)}" aria-label="${t.copyLink}" onclick="this.select()">`);
+    try { await navigator.clipboard.writeText(r.url); toast(t.linkCopied); } catch (err) { const i = box && box.querySelector('.bd-link-out'); if (i) { i.focus(); i.select(); } }
   }
 });
 document.addEventListener('click', e => {
@@ -812,6 +814,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-slotmenu .bd-sm-p{background:#12A386;border-color:#12A386;color:#fff}
   .bd-sm-row{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
   .bd-sm-in{font:inherit;font-size:13px;border:1px solid #d4d4d4;border-radius:8px;padding:7px 8px;width:100%;box-sizing:border-box}
+  .bd-link-out{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:12px;padding:8px 10px;border:1px solid #d4d4d4;border-radius:8px;background:#f7f7f7;color:#303030}
   .bd-occ.is-free{cursor:copy}.bd-occ.is-free:hover{background:rgba(82,217,188,.18)}.bd-occ[data-bk]{cursor:pointer}
   .bd-undo{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0A0A0A;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;font-size:13px}
   .bd-undo button{font:inherit;font-weight:700;color:#52D9BC;background:transparent;border:1px solid #52D9BC;border-radius:8px;padding:6px 12px;cursor:pointer}
