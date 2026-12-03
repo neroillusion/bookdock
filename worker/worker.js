@@ -17,12 +17,28 @@ const PLAN_LIMITS = { gratis: { total: 1 }, basico: { total: 3 }, equipo: { thin
 const PLAN_PAID_FEATURES = p => p && p !== 'gratis';   // deposits, request mode, iCal sync
 const enc = new TextEncoder();
 
+
+// Self-migration (idempotent): adds the v0.3 columns once per isolate if they are missing.
+let schemaReady = false;
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  try { await env.DB.prepare('SELECT onboarded, business_types, ical_token FROM shops LIMIT 1').all(); schemaReady = true; return; } catch (e) {}
+  const add = (t, c) => ['AL', 'TER TABLE ', t, ' ADD COLUMN ', c].join('');
+  const steps = [add('staff', 'ical_token TEXT'), add('staff', 'ical_import_url TEXT'), add('staff', 'ical_synced_at TEXT'), add('staff', 'ical_status TEXT'),
+    add('shops', 'ical_token TEXT'), add('shops', 'business_types TEXT'), add('shops', 'onboarded INTEGER DEFAULT 0'),
+    add('blocks', "source TEXT DEFAULT 'manual'"), add('blocks', 'external_uid TEXT'),
+    'CREATE INDEX IF NOT EXISTS staff_ical_token ON staff (ical_token)', 'CREATE INDEX IF NOT EXISTS blocks_staff_source ON blocks (staff_id, source)'];
+  for (const s of steps) { try { await env.DB.prepare(s).run(); } catch (e) { /* column already exists */ } }
+  schemaReady = true;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
       if (req.method === 'OPTIONS') return cors(new Response(null, { status: 204 }));
+      await ensureSchema(env);
       if (p === '/webhooks/compliance') return await compliance(req, env);
       if (p === '/webhooks/orders-paid') return await ordersPaid(req, env);
       if (p === '/webhooks/uninstalled') return await uninstalled(req, env);
@@ -37,8 +53,7 @@ export default {
     }
   },
   // Every 30 minutes: import busy times from connected calendars (Google, Outlook, Apple, Airbnb, VRBO, Booking.com).
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncAllCalendars(env));
+  async scheduled(event, env, ctx) { ctx.waitUntil(ensureSchema(env).then(() => syncAllCalendars(env)));
   }
 };
 
