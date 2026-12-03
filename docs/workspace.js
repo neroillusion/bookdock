@@ -8,11 +8,11 @@ const WSL = {
     menu: {
       common: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', calendars: 'Calendars', off: 'Time off', settings: 'Settings' },
       appt: { today: 'Today', list: 'Appointments', offers: 'Services', resources: 'Team', clients: 'Clients', off: 'Time off' },
-      vehicles: { today: 'Today', list: 'Rentals', resources: 'Fleet', offers: 'Rates', off: 'Maintenance' },
-      equipment: { today: 'Today', list: 'Rentals', resources: 'Inventory', offers: 'Rates', off: 'Out of service' },
-      stays: { today: 'Today', occupancy: 'Occupancy', list: 'Reservations', resources: 'Properties', offers: 'Rates & rules', off: 'Blocked dates' },
-      longterm: { requests: 'Requests', leases: 'Leases', resources: 'Properties', offers: 'Rates' },
-      venues: { today: 'Today', week: 'This week', list: 'Reservations', resources: 'Spaces & tables', offers: 'Rates', off: 'Closed dates' }
+      vehicles: { today: 'Today', timeline: 'Availability', list: 'Rentals', resources: 'Fleet', offers: 'Rates', clients: 'Customers', off: 'Maintenance' },
+      equipment: { today: 'Today', timeline: 'Availability', list: 'Rentals', resources: 'Inventory', offers: 'Rates', clients: 'Customers', off: 'Out of service' },
+      stays: { today: 'Today', occupancy: 'Occupancy', list: 'Reservations', resources: 'Properties', offers: 'Rates & rules', clients: 'Guests', off: 'Blocked dates' },
+      longterm: { requests: 'Requests', leases: 'Leases', resources: 'Properties', offers: 'Rates', clients: 'Tenants' },
+      venues: { today: 'Today', week: 'This week', list: 'Reservations', resources: 'Spaces & tables', offers: 'Rates', clients: 'Customers', off: 'Closed dates' }
     },
     pa: { all: 'New booking', appt: 'New appointment', vehicles: 'New rental', equipment: 'New rental', stays: 'New reservation', longterm: 'New lease', venues: 'New reservation' },
     cols: {
@@ -42,7 +42,7 @@ const WSL = {
       synced: 'Calendar synced', syncErr: 'Calendar sync error', today: 'today', capacity: n => n + ' people', beds: (b, g) => [b != null && b !== '' ? b + ' bd' : '', g ? g + ' guests' : ''].filter(Boolean).join(' · '),
       moveIn: 'Move-in', moveOut: 'Move-out', months: 'Months', monthly: 'Monthly', perMonth: '/mo', notes: 'Notes',
       offTitle: 'Blocked dates', offAdd: 'Block dates', who: 'Applies to', allRes: 'All', reason: 'Reason', offEmpty: 'Nothing blocked.', ical: 'From synced calendar',
-      bizTitle: 'Your businesses', open: 'Open', todayCount: n => n + ' today', schedSub: 'Hours', breakL: 'Break', dragHint: 'Drag an appointment to move it to another time or team member. Tap an empty time to book it.', moveHint: 'To change the time or the team member, drag the appointment in the schedule.', moved: (t, w) => 'Moved to ' + t + (w ? ' with ' + w : ''), undo: 'Undo', undone: 'Change undone', taken: 'That time is already taken.', notOffered: 'That team member does not offer this service.'
+      bizTitle: 'Your businesses', open: 'Open', todayCount: n => n + ' today', schedSub: 'Hours', breakL: 'Break', dragHint: 'Drag an appointment to move it to another time or team member. Tap an empty time to book it.', moveHint: 'To change the time or the team member, drag the appointment in the schedule.', moved: (t, w) => 'Moved to ' + t + (w ? ' with ' + w : ''), undo: 'Undo', undone: 'Change undone', taken: 'That time is already taken.', notOffered: 'That team member does not offer this service.', newHere: 'New booking here', blockFor: 'Block', blockRest: 'Rest of day', blockReasonPh: 'Reason (optional)', blocked2: 'Time blocked', unblock: 'Remove block', confirmedBy: 'Confirmed by the client', copyLink: 'Copy client link', linkCopied: 'Link copied. Send it by text so the client can confirm, change or cancel.', linkHelp: 'The client can confirm, change or cancel with this private link.', pickedUp: 'Mark picked up', returned: 'Mark returned', checkIn: 'Check in', checkOut: 'Check out', endingSoon: 'Ending in the next 60 days', endsIn: d => 'Ends in ' + d + ' days', nextEvent: 'Next event', tapCell: 'Tap an empty day to book it. Tap a booking to see it.'
     },
     rates: 'Rates', noRates: 'No rate yet', addRes: { appt: 'Add team member', vehicles: 'Add vehicle', equipment: 'Add item', stays: 'Add property', longterm: 'Add property', venues: 'Add space or table' }
   },
@@ -51,11 +51,11 @@ const WSL = {
     menu: {
       common: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', calendars: 'Calendarios', off: 'Días libres', settings: 'Ajustes' },
       appt: { today: 'Hoy', list: 'Citas', offers: 'Servicios', resources: 'Equipo', clients: 'Clientes', off: 'Días libres' },
-      vehicles: { today: 'Hoy', list: 'Alquileres', resources: 'Flota', offers: 'Tarifas', off: 'Mantenimiento' },
-      equipment: { today: 'Hoy', list: 'Alquileres', resources: 'Inventario', offers: 'Tarifas', off: 'Fuera de servicio' },
-      stays: { today: 'Hoy', occupancy: 'Ocupación', list: 'Reservas', resources: 'Propiedades', offers: 'Tarifas y reglas', off: 'Fechas bloqueadas' },
-      longterm: { requests: 'Solicitudes', leases: 'Contratos', resources: 'Propiedades', offers: 'Tarifas' },
-      venues: { today: 'Hoy', week: 'Esta semana', list: 'Reservas', resources: 'Espacios y mesas', offers: 'Tarifas', off: 'Días cerrados' }
+      vehicles: { today: 'Hoy', timeline: 'Disponibilidad', list: 'Alquileres', resources: 'Flota', offers: 'Tarifas', clients: 'Clientes', off: 'Mantenimiento' },
+      equipment: { today: 'Hoy', timeline: 'Disponibilidad', list: 'Alquileres', resources: 'Inventario', offers: 'Tarifas', clients: 'Clientes', off: 'Fuera de servicio' },
+      stays: { today: 'Hoy', occupancy: 'Ocupación', list: 'Reservas', resources: 'Propiedades', offers: 'Tarifas y reglas', clients: 'Huéspedes', off: 'Fechas bloqueadas' },
+      longterm: { requests: 'Solicitudes', leases: 'Contratos', resources: 'Propiedades', offers: 'Tarifas', clients: 'Inquilinos' },
+      venues: { today: 'Hoy', week: 'Esta semana', list: 'Reservas', resources: 'Espacios y mesas', offers: 'Tarifas', clients: 'Clientes', off: 'Días cerrados' }
     },
     pa: { all: 'Nueva reserva', appt: 'Nueva cita', vehicles: 'Nuevo alquiler', equipment: 'Nuevo alquiler', stays: 'Nueva reserva', longterm: 'Nuevo contrato', venues: 'Nueva reserva' },
     cols: {
@@ -85,7 +85,7 @@ const WSL = {
       synced: 'Calendario sincronizado', syncErr: 'Error al sincronizar', today: 'hoy', capacity: n => n + ' personas', beds: (b, g) => [b != null && b !== '' ? b + ' cuartos' : '', g ? g + ' huéspedes' : ''].filter(Boolean).join(' · '),
       moveIn: 'Entrada', moveOut: 'Salida', months: 'Meses', monthly: 'Mensual', perMonth: '/mes', notes: 'Notas',
       offTitle: 'Fechas bloqueadas', offAdd: 'Bloquear fechas', who: 'Aplica a', allRes: 'Todos', reason: 'Motivo', offEmpty: 'No hay nada bloqueado.', ical: 'Del calendario sincronizado',
-      bizTitle: 'Tus negocios', open: 'Abrir', todayCount: n => n + ' hoy', schedSub: 'Horario', breakL: 'Descanso', dragHint: 'Arrastra una cita para moverla a otra hora o a otro empleado. Toca una hora libre para reservarla.', moveHint: 'Para cambiar la hora o el empleado, arrastra la cita en la agenda.', moved: (t, w) => 'Movida a las ' + t + (w ? ' con ' + w : ''), undo: 'Deshacer', undone: 'Cambio deshecho', taken: 'Esa hora ya está ocupada.', notOffered: 'Ese empleado no ofrece este servicio.'
+      bizTitle: 'Tus negocios', open: 'Abrir', todayCount: n => n + ' hoy', schedSub: 'Horario', breakL: 'Descanso', dragHint: 'Arrastra una cita para moverla a otra hora o a otro empleado. Toca una hora libre para reservarla.', moveHint: 'Para cambiar la hora o el empleado, arrastra la cita en la agenda.', moved: (t, w) => 'Movida a las ' + t + (w ? ' con ' + w : ''), undo: 'Deshacer', undone: 'Cambio deshecho', taken: 'Esa hora ya está ocupada.', notOffered: 'Ese empleado no ofrece este servicio.', newHere: 'Nueva reserva aquí', blockFor: 'Bloquear', blockRest: 'Resto del día', blockReasonPh: 'Motivo (opcional)', blocked2: 'Hora bloqueada', unblock: 'Quitar bloqueo', confirmedBy: 'Confirmada por el cliente', copyLink: 'Copiar enlace del cliente', linkCopied: 'Enlace copiado. Envíalo por texto para que el cliente confirme, cambie o cancele.', linkHelp: 'El cliente puede confirmar, cambiar o cancelar con este enlace privado.', pickedUp: 'Marcar recogido', returned: 'Marcar entregado', checkIn: 'Registrar llegada', checkOut: 'Registrar salida', endingSoon: 'Terminan en los próximos 60 días', endsIn: d => 'Termina en ' + d + ' días', nextEvent: 'Próximo evento', tapCell: 'Toca un día libre para reservarlo. Toca una reserva para verla.'
     },
     rates: 'Tarifas', noRates: 'Sin tarifa todavía', addRes: { appt: 'Añadir empleado', vehicles: 'Añadir vehículo', equipment: 'Añadir artículo', stays: 'Añadir propiedad', longterm: 'Añadir propiedad', venues: 'Añadir espacio o mesa' }
   }
@@ -96,11 +96,11 @@ const WS_APPT = ['barber', 'salon', 'nails', 'spa'];
 const WS_MENU = {
   all: ['home', 'bookings', 'offers', 'resources', 'calendars', 'off', 'settings'],
   appt: ['today', 'list', 'offers', 'resources', 'clients', 'off', 'calendars', 'settings'],
-  vehicles: ['today', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
-  equipment: ['today', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
-  stays: ['today', 'occupancy', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
-  longterm: ['requests', 'leases', 'resources', 'offers', 'calendars', 'settings'],
-  venues: ['today', 'week', 'list', 'resources', 'offers', 'off', 'calendars', 'settings']
+  vehicles: ['today', 'timeline', 'list', 'resources', 'offers', 'clients', 'off', 'calendars', 'settings'],
+  equipment: ['today', 'timeline', 'list', 'resources', 'offers', 'clients', 'off', 'calendars', 'settings'],
+  stays: ['today', 'occupancy', 'list', 'resources', 'offers', 'clients', 'off', 'calendars', 'settings'],
+  longterm: ['requests', 'leases', 'resources', 'offers', 'clients', 'calendars', 'settings'],
+  venues: ['today', 'week', 'list', 'resources', 'offers', 'clients', 'off', 'calendars', 'settings']
 };
 const WS_UNIT = { appt: 'fixed', vehicles: 'day', equipment: 'hour', stays: 'night', longterm: 'month', venues: 'hour' };
 const WS_KIND = { appt: 'person', vehicles: 'vehicle', equipment: 'equipment', stays: 'property', longterm: 'property', venues: 'space' };
@@ -261,7 +261,8 @@ const _rnb = renderNewBooking;
 renderNewBooking = function () { return withWs(curWs(), () => _rnb()); };
 
 const VIEWS = {
-  today: (w, v) => ({ appt: apptToday, vehicles: rentToday, equipment: rentToday, stays: staysToday, venues: venuesToday }[w])(w, v),
+  today: (w, v) => ({ appt: apptToday, vehicles: rentToday, equipment: rentToday, stays: staysToday, venues: apptToday }[w])(w, v),
+  timeline: (w, v) => occupancyView(w, v),
   list: listView, resources: resourcesView, clients: clientsView, off: offView,
   occupancy: occupancyView, requests: requestsView, leases: leasesView, week: weekView
 };
@@ -279,8 +280,9 @@ async function bizCards() {
 // --- Appointments: day schedule by team member
 async function apptToday(w, v) {
   const day = S.day ? new Date(S.day + 'T00:00:00') : dStart(new Date()), d = wsData(w);
-  const [list, month] = await Promise.all([wsBookings(w, day, addD(day, 1)), wsBookings(w, addD(dStart(new Date()), -30), addD(dStart(new Date()), 1))]);
-  const now = new Date(), isToday = sameDay(day, now), t = WSL.t;
+  const [list, month, blk] = await Promise.all([wsBookings(w, day, addD(day, 1)), wsBookings(w, addD(dStart(new Date()), -30), addD(dStart(new Date()), 1)), api('/api/admin/blocks')]);
+  const now = new Date(), isToday = sameDay(day, now), t = WSL.t, V = w === 'venues';
+  const dayBlocks = (blk.blocks || []).filter(x => fromSql(x.start_utc) < addD(day, 1) && fromSql(x.end_utc) > day);
   const liveL = list.filter(live), nextA = liveL.filter(b => fromSql(b.start_utc) > now && b.status !== 'solicitud')[0];
   const rev = liveL.filter(b => b.status !== 'solicitud').reduce((x, b) => x + b.price_cents, 0);
   const people = d.staff, dow = day.getDay(), reqs = list.filter(b => b.status === 'solicitud');
@@ -292,7 +294,7 @@ async function apptToday(w, v) {
   let hi = Math.max(...open.map(h => h.close_min), ...appts.map(b => mOf(fromSql(b.start_utc)) + (fromSql(b.end_utc) - fromSql(b.start_utc)) / 6e4));
   if (!isFinite(lo) || !isFinite(hi)) { lo = 540; hi = 1080; }
   lo = Math.max(0, Math.floor(lo / 60) * 60); hi = Math.min(1440, Math.ceil(hi / 60) * 60);
-  S.grid = { lo, hi, day: ymd(day), bk: new Map(appts.map(b => [b.id, b])) };
+  S.grid = { lo, hi, day: ymd(day), bk: new Map(appts.map(b => [b.id, b])) }; S.bkMap = S.grid.bk; S.slot = null;
   const P = PPM, Y = m => (m - lo) * P;
   const labels = []; for (let m = lo; m <= hi; m += 60) labels.push(`<span class="bd-tl" style="top:${Y(m)}px">${tLabel(m % 1440)}</span>`);
   const col = (p, h) => {
@@ -302,13 +304,18 @@ async function apptToday(w, v) {
       const a = fromSql(b.start_utc), z = fromSql(b.end_utc), m = mOf(a), len = (z - a) / 6e4;
       const nowCls = isToday && a <= now && z > now ? ' is-now' : '';
       return `<div class="bd-ev st-${b.status}${nowCls}${DEAD.includes(b.status) ? ' is-dead' : ''}" data-bk="${b.id}" role="button" tabindex="0" aria-label="${esc(b.customer_name)}, ${fT(a)}" style="top:${Y(m)}px;height:${Math.max(len * P - 2, 26)}px">
-        <span class="bd-ev-t">${fT(a)} – ${fT(z)}</span><b>${esc(b.customer_name)}</b><span class="bd-ev-s">${esc(b.service_name)}</span></div>`;
+        <span class="bd-ev-t">${fT(a)} – ${fT(z)}${b.confirmed_at ? ' ✓' : ''}</span><b>${esc(b.customer_name)}</b><span class="bd-ev-s">${esc(b.service_name)}</span></div>`;
     }).join('');
-    return `<div class="bd-scol" data-staff="${p.id}">${off.map(([a, z, br]) => `<div class="bd-off${br ? ' is-break' : ''}" style="top:${Y(a)}px;height:${(z - a) * P}px">${br ? t.breakL : ''}</div>`).join('')}${evs}</div>`;
+    const blks = dayBlocks.filter(x => !x.staff_id || x.staff_id === p.id).map(x => {
+      const a = Math.max(lo, fromSql(x.start_utc) < day ? 0 : mOf(fromSql(x.start_utc))), z = Math.min(hi, fromSql(x.end_utc) >= addD(day, 1) ? 1440 : mOf(fromSql(x.end_utc)));
+      if (z <= a) return '';
+      return `<div class="bd-blk" style="top:${Y(a)}px;height:${Math.max((z - a) * P - 2, 22)}px"><span>${esc(x.reason || (x.source === 'ical' ? WSL.t.ical : t.blocked2))}</span>${x.source === 'ical' ? '' : `<button type="button" class="bd-blk-x" data-act="del-block" data-id="${x.id}" aria-label="${t.unblock}" title="${t.unblock}">×</button>`}</div>`;
+    }).join('');
+    return `<div class="bd-scol" data-staff="${p.id}">${blks}${off.map(([a, z, br]) => `<div class="bd-off${br ? ' is-break' : ''}" style="top:${Y(a)}px;height:${(z - a) * P}px">${br ? t.breakL : ''}</div>`).join('')}${evs}</div>`;
   };
   const nowLine = isToday && mOf(now) >= lo && mOf(now) <= hi ? `<div class="bd-now" style="top:${Y(mOf(now))}px"><span>${fT(now)}</span></div>` : '';
   v.innerHTML = `<s-stack gap="base">
-    ${kpis([kpi(WSL.k.apptToday, liveL.length), kpi(WSL.k.revToday, money(rev)), kpi(WSL.k.nextAppt, nextA && isToday ? fT(fromSql(nextA.start_utc)) : WSL.k.none, nextA && isToday ? esc(nextA.customer_name) : ''), kpi(WSL.k.noShows, month.filter(b => b.status === 'no_show').length)])}
+    ${kpis([kpi(V ? WSL.k.eventsToday : WSL.k.apptToday, liveL.length), kpi(WSL.k.revToday, money(rev)), kpi(V ? t.nextEvent : WSL.k.nextAppt, nextA && isToday ? fT(fromSql(nextA.start_utc)) : WSL.k.none, nextA && isToday ? esc(nextA.customer_name) : ''), kpi(WSL.k.noShows, month.filter(b => b.status === 'no_show').length)])}
     ${reqs.length ? `<s-section heading="${t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
     <s-section><s-stack gap="base">${nav('day', day.toLocaleDateString(T.loc, { weekday: 'long', month: 'long', day: 'numeric' }))}
       ${S.lastMove && Date.now() < S.lastMove.until ? `<div class="bd-undo" role="status"><span>✓ ${esc(S.lastMove.text)}</span><button type="button" data-act="undo-move">${t.undo}</button></div>` : `<s-text color="subdued">${t.dragHint}</s-text>`}
@@ -333,7 +340,9 @@ function showDetail(b) {
     <s-text>${esc(b.service_name)} · ${money(b.price_cents)}</s-text>
     <s-stack direction="inline" gap="base">${b.customer_phone ? `<s-link href="tel:${esc(b.customer_phone)}">${esc(b.customer_phone)}</s-link>` : ''}${b.customer_email ? `<s-link href="mailto:${esc(b.customer_email)}">${esc(b.customer_email)}</s-link>` : ''}</s-stack>
     ${b.notes ? `<s-text color="subdued">${t.notes}: ${esc(b.notes)}</s-text>` : ''}
-    <s-text color="subdued">${t.moveHint}</s-text></s-stack></s-box>`;
+    ${b.confirmed_at ? `<s-stack direction="inline"><s-badge tone="success">✓ ${t.confirmedBy}</s-badge></s-stack>` : ''}
+    <s-stack direction="inline" gap="small-200" alignItems="center"><s-button data-act="copy-link" data-id="${b.id}">${t.copyLink}</s-button><s-text color="subdued">${t.linkHelp}</s-text></s-stack>
+    ${S.grid && S.grid.bk.has(b.id) ? `<s-text color="subdued">${t.moveHint}</s-text>` : ''}</s-stack></s-box>`;
 }
 
 async function moveBooking(b, staff, minute, undo) {
@@ -394,13 +403,54 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && DR) endDra
 document.addEventListener('click', e => {
   if (!S.grid || Date.now() - DR_END < 300) return;
   const card = e.target.closest('.bd-ev');
-  if (card) return showDetail(S.grid.bk.get(card.dataset.bk));
-  const col = e.target.closest('.bd-scol'); if (!col || e.target.closest('.bd-off.is-break')) return;
+  if (card) { closeSlotMenu(); return showDetail(S.grid.bk.get(card.dataset.bk)); }
+  if (e.target.closest('.bd-slotmenu') || e.target.closest('.bd-blk')) return;
+  const col = e.target.closest('.bd-scol'); if (!col || e.target.closest('.bd-off.is-break')) { closeSlotMenu(); return; }
   const rect = col.getBoundingClientRect(), m = S.grid.lo + Math.floor((e.clientY - rect.top) / PPM / 15) * 15;
-  const staff = col.dataset.staff, link = S.data.serviceStaff.find(l => l.staff_id === staff);
-  const day = new Date(S.grid.day + 'T00:00:00');
-  S.nb = { svc: link ? link.service_id : (wsData(curWs()).services[0] || {}).id, res: staff, date: S.grid.day, time: sqlDate(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)) };
-  S.view = 'new'; render();
+  openSlotMenu(col, col.dataset.staff, m);
+});
+function closeSlotMenu() { document.querySelectorAll('.bd-slotmenu').forEach(x => x.remove()); S.slot = null; }
+function openSlotMenu(col, staff, m) {
+  closeSlotMenu(); S.slot = { staff, m };
+  const t = WSL.t, len = [30, 60, 120];
+  col.insertAdjacentHTML('beforeend', `<div class="bd-slotmenu" style="top:${(m - S.grid.lo) * PPM}px" role="dialog">
+    <div class="bd-sm-h">${tLabel(m)} · ${esc((resById(staff) || {}).name || '')}</div>
+    <button type="button" class="bd-sm-p" data-act="slot-new">+ ${t.newHere}</button>
+    <div class="bd-sm-l">${t.blockFor}</div>
+    <input class="bd-sm-in" id="slot-reason" placeholder="${t.blockReasonPh}" maxlength="60">
+    <div class="bd-sm-row">${len.map(n => `<button type="button" data-act="slot-block" data-len="${n}">${n < 60 ? n + ' min' : n / 60 + ' h'}</button>`).join('')}<button type="button" data-act="slot-block" data-len="rest">${t.blockRest}</button></div>
+  </div>`);
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act, t = WSL.t;
+  if (a === 'slot-new' && S.slot) {
+    const { staff, m } = S.slot, link = S.data.serviceStaff.find(l => l.staff_id === staff && wsData(curWs()).services.some(s => s.id === l.service_id));
+    const day = new Date(S.grid.day + 'T00:00:00');
+    S.nb = { svc: link ? link.service_id : (wsData(curWs()).services[0] || {}).id, res: staff, date: S.grid.day, time: sqlDate(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)) };
+    S.view = 'new'; render(); return;
+  }
+  if (a === 'slot-block' && S.slot) {
+    const { staff, m } = S.slot, day = new Date(S.grid.day + 'T00:00:00'), h = S.data.hours.find(x => x.staff_id === staff && x.dow === day.getDay());
+    const end = el.dataset.len === 'rest' ? Math.max(m + 15, h ? h.close_min : S.grid.hi) : m + +el.dataset.len;
+    const at = x => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, x);
+    const r = await api('/api/admin/blocks', { method: 'POST', body: JSON.stringify({ staff_id: staff, start_utc: sqlDate(at(m)), end_utc: sqlDate(at(end)), reason: val('slot-reason') || t.blocked2 }) });
+    toast(r.ok ? t.blocked2 : T.failed, !r.ok); S.quiet = true; render(); return;
+  }
+  if (a === 'copy-link') {
+    const r = await api('/api/admin/bookings/link?id=' + encodeURIComponent(el.dataset.id));
+    if (!r.ok) return toast(T.failed, true);
+    try { await navigator.clipboard.writeText(r.url); toast(t.linkCopied); } catch (err) { window.prompt(t.copyLink, r.url); }
+  }
+});
+document.addEventListener('click', e => {
+  const td = e.target.closest('td.bd-occ'); if (!td) return;
+  if (td.dataset.bk && S.bkMap) return showDetail(S.bkMap.get(td.dataset.bk));
+  if (td.dataset.res) {
+    const link = S.data.serviceStaff.find(l => l.staff_id === td.dataset.res && wsData(curWs()).services.some(s => s.id === l.service_id));
+    S.nb = { svc: link ? link.service_id : (wsData(curWs()).services[0] || {}).id, res: td.dataset.res, date: td.dataset.date };
+    S.view = 'new'; render();
+  }
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('bd-ev') && S.grid) { e.preventDefault(); showDetail(S.grid.bk.get(e.target.dataset.bk)); } });
 // Pre-select the tapped time in "New appointment"
@@ -424,14 +474,15 @@ async function rentToday(w, v) {
     ${kpis([kpi(WSL.k.pickups, pick.length), kpi(WSL.k.returns, ret.length), kpi(WSL.k.outNow, out), kpi(WSL.k.availNow, `${avail}/${d.staff.length}`)])}
     ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
     <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
-      <s-section heading="${WSL.t.pickupsT}">${miniList(pick, b => fT(fromSql(b.start_utc)))}</s-section>
-      <s-section heading="${WSL.t.returnsT}">${miniList(ret, b => fT(fromSql(b.end_utc)))}</s-section></s-grid>
+      <s-section heading="${WSL.t.pickupsT}">${miniList(pick, b => fT(fromSql(b.start_utc)), { s: 'en_servicio', label: WSL.t.pickedUp, done: ['en_servicio', 'completada', 'cancelada', 'no_show'] })}</s-section>
+      <s-section heading="${WSL.t.returnsT}">${miniList(ret, b => fT(fromSql(b.end_utc)), { s: 'completada', label: WSL.t.returned, done: ['completada', 'cancelada', 'no_show'] })}</s-section></s-grid>
     <s-section heading="${w === 'equipment' ? WSL.t.invT : WSL.t.fleetT}">${statusTable(w, status)}</s-section></s-stack>`;
 }
-function miniList(list, timeOf) {
+function miniList(list, timeOf, act) {
   if (!list.length) return `<s-paragraph color="subdued">${WSL.t.noneToday}</s-paragraph>`;
   return `<s-stack gap="small-200">${list.map(b => `<s-box padding="small-200" border="base" borderRadius="base"><s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
-    <s-stack gap="none"><s-text type="strong">${timeOf(b)} · ${esc(b.staff_name)}</s-text><s-text color="subdued">${esc(b.customer_name)}${b.customer_phone ? ' · ' + esc(b.customer_phone) : ''}</s-text></s-stack>${statusSelect(b)}</s-stack></s-box>`).join('')}</s-stack>`;
+    <s-stack gap="none"><s-text type="strong">${timeOf(b)} · ${esc(b.staff_name)}</s-text><s-text color="subdued">${esc(b.customer_name)}${b.customer_phone ? ' · ' + esc(b.customer_phone) : ''}</s-text></s-stack>
+    ${act && !act.done.includes(b.status) ? `<s-button variant="primary" data-act="set-status" data-id="${b.id}" data-s="${act.s}">${act.label}</s-button>` : statusSelect(b)}</s-stack></s-box>`).join('')}</s-stack>`;
 }
 function fleetStatus(res, L, blocks, now) {
   return res.map(r => {
@@ -475,8 +526,8 @@ async function staysToday(w, v) {
     ${kpis([kpi(WSL.k.checkins, ins.length), kpi(WSL.k.checkouts, outs.length), kpi(WSL.k.occ, nights ? Math.round(used / nights * 100) + '%' : '—'), kpi(WSL.k.revMonth, money(rev))])}
     ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
     <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
-      <s-section heading="${WSL.t.arrivals}">${miniList(ins, b => fT(fromSql(b.start_utc)))}</s-section>
-      <s-section heading="${WSL.t.departures}">${miniList(outs, b => fT(fromSql(b.end_utc)))}</s-section></s-grid>
+      <s-section heading="${WSL.t.arrivals}">${miniList(ins, b => fT(fromSql(b.start_utc)), { s: 'en_servicio', label: WSL.t.checkIn, done: ['llego', 'en_servicio', 'completada', 'cancelada', 'no_show'] })}</s-section>
+      <s-section heading="${WSL.t.departures}">${miniList(outs, b => fT(fromSql(b.end_utc)), { s: 'completada', label: WSL.t.checkOut, done: ['completada', 'cancelada', 'no_show'] })}</s-section></s-grid>
     <s-section heading="${WSL.t.occT}">${await occGrid(w, t0, 14, L)}</s-section></s-stack>`;
 }
 async function occupancyView(w, v) {
@@ -489,6 +540,7 @@ async function occGrid(w, from, days, list, withBlocks = true) {
   if (!props.length) return `<s-paragraph color="subdued">${WSL.t.noProps}</s-paragraph>`;
   const blocks = withBlocks ? ((await api('/api/admin/blocks')).blocks || []) : [];
   const ds = Array.from({ length: days }, (_, i) => addD(from, i)), today = ymd(new Date());
+  S.bkMap = new Map(list.map(b => [b.id, b])); S.grid = null;
   const head = ds.map(x => `<th class="${ymd(x) === today ? 'is-today' : ''}${[0, 6].includes(x.getDay()) ? ' is-we' : ''}"><span>${x.toLocaleDateString(T.loc, { weekday: 'narrow' })}</span>${x.getDate()}</th>`).join('');
   const rows = props.map(p => {
     let prev = null;
@@ -497,14 +549,14 @@ async function occGrid(w, from, days, list, withBlocks = true) {
       const b = list.find(b => b.staff_id === p.id && ymd(fromSql(b.start_utc)) <= key && key < ymd(fromSql(b.end_utc)));
       const bl = !b && blocks.find(k => (!k.staff_id || k.staff_id === p.id) && fromSql(k.start_utc) < addD(x, 1) && fromSql(k.end_utc) > addD(x, 0.5));
       const id = b ? b.id : bl ? 'bl' + bl.id : null, first = id && id !== prev; prev = id;
-      if (b) return `<td class="bd-occ ${b.status === 'solicitud' ? 'is-req' : 'is-bk'}${first ? ' is-first' : ''}" title="${esc(b.customer_name)} · ${whenFor(w, b)}">${first ? esc(String(b.customer_name).split(' ')[0]) : ''}</td>`;
+      if (b) return `<td class="bd-occ ${b.status === 'solicitud' ? 'is-req' : 'is-bk'}${first ? ' is-first' : ''}" data-bk="${b.id}" title="${esc(b.customer_name)} · ${whenFor(w, b)}">${first ? esc(String(b.customer_name).split(' ')[0]) : ''}</td>`;
       if (bl) return `<td class="bd-occ is-bl${first ? ' is-first' : ''}" title="${esc(bl.reason || (bl.source === 'ical' ? WSL.t.ical : WSL.t.blocked))}">${first ? (bl.source === 'ical' ? 'iCal' : '×') : ''}</td>`;
-      return `<td class="bd-occ${key === today ? ' is-today' : ''}"></td>`;
+      return `<td class="bd-occ is-free${key === today ? ' is-today' : ''}" data-res="${p.id}" data-date="${key}"></td>`;
     }).join('');
     return `<tr><th class="bd-occ-name">${esc(p.name)}</th>${cells}</tr>`;
   }).join('');
   return `<div class="bd-occ-wrap"><table class="bd-occ-t"><thead><tr><th class="bd-occ-name"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="bd-legend"><span><i class="is-bk"></i>${T.status.confirmada}</span><span><i class="is-req"></i>${T.status.solicitud}</span><span><i class="is-bl"></i>${WSL.t.blocked}</span></div>`;
+    <div class="bd-legend"><span>${WSL.t.tapCell}</span><span><i class="is-bk"></i>${T.status.confirmada}</span><span><i class="is-req"></i>${T.status.solicitud}</span><span><i class="is-bl"></i>${WSL.t.blocked}</span></div><div id="bd-detail"></div>`;
 }
 
 // --- Long term: requests and leases
@@ -528,8 +580,10 @@ async function requestsView(w, v) {
 async function leasesView(w, v) {
   const t0 = dStart(new Date()), now = new Date();
   const list = (await wsBookings(w, addD(t0, -800), addD(t0, 730))).filter(b => live(b) && b.status !== 'solicitud' && fromSql(b.end_utc) > now);
-  const t = WSL.t;
-  v.innerHTML = `<s-section heading="${t.leasesT}">${list.length ? `<s-table><s-table-header-row><s-table-header listSlot="primary">${WSL.cols.longterm.who}</s-table-header><s-table-header>${WSL.cols.longterm.res}</s-table-header><s-table-header listSlot="secondary">${t.moveIn}</s-table-header><s-table-header>${t.moveOut}</s-table-header><s-table-header format="numeric">${t.months}</s-table-header><s-table-header format="currency">${t.monthly}</s-table-header><s-table-header listSlot="inline">${WSL.status}</s-table-header></s-table-header-row><s-table-body>
+  const t = WSL.t, soon = list.filter(b => fromSql(b.start_utc) <= now && (fromSql(b.end_utc) - now) / 864e5 <= 60);
+  v.innerHTML = (soon.length ? `<s-section heading="${t.endingSoon}"><s-stack gap="small-200">${soon.map(b => `<s-box padding="small-200" border="base" borderRadius="base"><s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+    <s-stack gap="none"><s-text type="strong">${esc(b.customer_name)} · ${esc(b.staff_name)}</s-text><s-text color="subdued">${t.moveOut}: ${fromSql(b.end_utc).toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-text></s-stack>
+    <s-badge tone="warning">${t.endsIn(Math.max(0, Math.ceil((fromSql(b.end_utc) - now) / 864e5)))}</s-badge></s-stack></s-box>`).join('')}</s-stack></s-section>` : '') + `<s-section heading="${t.leasesT}">${list.length ? `<s-table><s-table-header-row><s-table-header listSlot="primary">${WSL.cols.longterm.who}</s-table-header><s-table-header>${WSL.cols.longterm.res}</s-table-header><s-table-header listSlot="secondary">${t.moveIn}</s-table-header><s-table-header>${t.moveOut}</s-table-header><s-table-header format="numeric">${t.months}</s-table-header><s-table-header format="currency">${t.monthly}</s-table-header><s-table-header listSlot="inline">${WSL.status}</s-table-header></s-table-header-row><s-table-body>
     ${list.map(b => `<s-table-row><s-table-cell><s-stack gap="none"><s-text type="strong">${esc(b.customer_name)}</s-text><s-text color="subdued">${esc(b.customer_phone || b.customer_email || '')}</s-text></s-stack></s-table-cell><s-table-cell>${esc(b.staff_name)}</s-table-cell>
       <s-table-cell>${fromSql(b.start_utc).toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-table-cell><s-table-cell>${fromSql(b.end_utc).toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-table-cell>
       <s-table-cell>${b.units || 1}</s-table-cell><s-table-cell>${money(Math.round(b.price_cents / (b.units || 1)))}${t.perMonth}</s-table-cell><s-table-cell>${statusSelect(b)}</s-table-cell></s-table-row>`).join('')}
@@ -597,7 +651,7 @@ async function clientsView(w, v) {
     map.set(key, c);
   });
   const rows = [...map.values()].sort((a, b) => (b.last || 0) - (a.last || 0)), t = WSL.t;
-  v.innerHTML = `<s-section heading="${t.clientsT} (${rows.length})"><s-stack gap="base">
+  v.innerHTML = `<s-section heading="${mLabel(w, 'clients')} (${rows.length})"><s-stack gap="base">
     ${rows.length ? `<s-search-field id="cl-q" label="${t.search}" labelAccessibilityVisibility="exclusive" placeholder="${t.search}"></s-search-field>
     <s-table><s-table-header-row><s-table-header listSlot="primary">${WSL.cols.appt.who}</s-table-header><s-table-header listSlot="secondary">${t.contact}</s-table-header><s-table-header format="numeric">${t.visits}</s-table-header><s-table-header>${t.lastVisit}</s-table-header><s-table-header listSlot="inline">${t.nextVisit}</s-table-header><s-table-header format="currency">${t.spent}</s-table-header></s-table-header-row><s-table-body>
     ${rows.map(c => `<s-table-row data-q="${esc((c.name + ' ' + (c.phone || '') + ' ' + (c.email || '')).toLowerCase())}"><s-table-cell><s-text type="strong">${esc(c.name)}</s-text></s-table-cell><s-table-cell>${esc([c.phone, c.email].filter(Boolean).join(' · '))}</s-table-cell>
@@ -746,6 +800,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-now{position:absolute;left:70px;right:0;height:0;border-top:2px solid #E5484D;z-index:3;pointer-events:none}
   .bd-now span{position:absolute;left:-66px;top:-9px;background:#E5484D;color:#fff;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px}
   #bd-detail:empty{display:none}
+  .bd-blk{position:absolute;left:4px;right:4px;z-index:2;background:repeating-linear-gradient(135deg,#e7e7e7 0 6px,#f1f1f1 6px 12px);border:1px dashed #b5b5b5;border-radius:8px;font-size:11.5px;color:#4a4a4a;display:flex;align-items:flex-start;justify-content:space-between;padding:3px 4px 3px 8px;overflow:hidden;cursor:default}
+  .bd-blk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .bd-blk-x{border:0;background:#fff;border-radius:6px;width:20px;height:20px;line-height:18px;font-size:15px;color:#616161;cursor:pointer;flex:0 0 auto;padding:0}
+  .bd-blk-x:hover{color:#B42318}
+  .bd-slotmenu{position:absolute;left:6px;right:6px;z-index:20;background:#fff;border:1px solid #d9d9d9;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:190px;cursor:default}
+  .bd-sm-h{font-size:12px;font-weight:700;color:#616161}
+  .bd-sm-l{font-size:11px;font-weight:700;color:#8a8a8a;text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+  .bd-slotmenu button{font:inherit;font-size:13px;font-weight:600;border:1px solid #d4d4d4;background:#fff;border-radius:8px;padding:7px 8px;cursor:pointer;color:#303030}
+  .bd-slotmenu button:hover{background:#f4f4f4}
+  .bd-slotmenu .bd-sm-p{background:#12A386;border-color:#12A386;color:#fff}
+  .bd-sm-row{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .bd-sm-in{font:inherit;font-size:13px;border:1px solid #d4d4d4;border-radius:8px;padding:7px 8px;width:100%;box-sizing:border-box}
+  .bd-occ.is-free{cursor:copy}.bd-occ.is-free:hover{background:rgba(82,217,188,.18)}.bd-occ[data-bk]{cursor:pointer}
   .bd-undo{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0A0A0A;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;font-size:13px}
   .bd-undo button{font:inherit;font-weight:700;color:#52D9BC;background:transparent;border:1px solid #52D9BC;border-radius:8px;padding:6px 12px;cursor:pointer}
   .bd-radio{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid #8a8a8a;margin-top:2px;box-sizing:border-box;background:#fff}
