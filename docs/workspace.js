@@ -1,0 +1,569 @@
+// BookDock · workspaces: one dashboard per business type (appointments, vehicles, equipment, short stays, long term, venues).
+// The switcher at the top changes the menu, the numbers, the words and the screens. English first, Spanish second.
+// Loaded after app.js and wizard.js; it replaces renderTabs/render/renderNewBooking and reuses their helpers.
+
+const WSL = {
+  en: {
+    all: 'All businesses', appt: 'Appointments', switchLabel: 'Business',
+    menu: {
+      common: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', calendars: 'Calendars', off: 'Time off', settings: 'Settings' },
+      appt: { today: 'Today', list: 'Appointments', offers: 'Services', resources: 'Team', clients: 'Clients', off: 'Time off' },
+      vehicles: { today: 'Today', list: 'Rentals', resources: 'Fleet', offers: 'Rates', off: 'Maintenance' },
+      equipment: { today: 'Today', list: 'Rentals', resources: 'Inventory', offers: 'Rates', off: 'Out of service' },
+      stays: { today: 'Today', occupancy: 'Occupancy', list: 'Reservations', resources: 'Properties', offers: 'Rates & rules', off: 'Blocked dates' },
+      longterm: { requests: 'Requests', leases: 'Leases', resources: 'Properties', offers: 'Rates' },
+      venues: { today: 'Today', week: 'This week', list: 'Reservations', resources: 'Spaces & tables', offers: 'Rates', off: 'Closed dates' }
+    },
+    pa: { all: 'New booking', appt: 'New appointment', vehicles: 'New rental', equipment: 'New rental', stays: 'New reservation', longterm: 'New lease', venues: 'New reservation' },
+    cols: {
+      appt: { when: 'Time', who: 'Customer', what: 'Service', res: 'With' },
+      vehicles: { when: 'Dates', who: 'Customer', what: 'Rate', res: 'Vehicle' },
+      equipment: { when: 'Dates', who: 'Customer', what: 'Rate', res: 'Item' },
+      stays: { when: 'Stay', who: 'Guest', what: 'Rate', res: 'Property' },
+      longterm: { when: 'Lease', who: 'Tenant', what: 'Rate', res: 'Property' },
+      venues: { when: 'When', who: 'Customer', what: 'Rate', res: 'Space' }
+    },
+    total: 'Total', status: 'Status', prev: 'Previous', next: 'Next', today: 'Today', from: 'From', to: 'To', apply: 'Apply', edit: 'Edit', del: 'Remove', add: 'Add',
+    k: {
+      apptToday: 'Appointments today', revToday: "Today's revenue", nextAppt: 'Next appointment', noShows: 'No-shows (30 days)', none: 'None',
+      pickups: 'Pick-ups today', returns: 'Returns today', outNow: 'Out now', availNow: 'Available now',
+      checkins: 'Check-ins today', checkouts: 'Check-outs today', occ: 'Occupancy (next 30 days)', revMonth: 'Revenue this month',
+      pending: 'Requests to review', leasesActive: 'Active leases', occupied: 'Occupied properties', rentRoll: 'Monthly rent',
+      eventsToday: 'Events today', week: 'Next 7 days'
+    },
+    t: {
+      requests: 'Requests waiting for you', schedule: 'Schedule', noAppts: 'No appointments this day.', dayOff: 'Not working',
+      pickupsT: 'Pick-ups today', returnsT: 'Returns today', fleetT: 'Fleet status', invT: 'Inventory status', noneToday: 'Nothing today.',
+      arrivals: 'Arriving today', departures: 'Leaving today', occT: 'Occupancy calendar', noProps: 'Add a property to see the calendar.',
+      reqEmpty: 'No requests right now. New requests from your store show up here.', leasesT: 'Current and upcoming leases', leasesEmpty: 'No leases yet.',
+      eventsT: "Today's events", weekT: 'Events this week', noEvents: 'No events.', clientsT: 'Clients', clientsEmpty: 'Your clients show up here after their first booking.', search: 'Search clients',
+      visits: 'Visits', lastVisit: 'Last visit', nextVisit: 'Next', spent: 'Spent', contact: 'Contact',
+      available: 'Available', rented: until => 'Out · back ' + until, booked: until => 'Occupied until ' + until, leased: until => 'Leased until ' + until, blocked: 'Blocked', nextB: d => 'Next: ' + d, noNext: 'No upcoming bookings',
+      synced: 'Calendar synced', syncErr: 'Calendar sync error', today: 'today', capacity: n => n + ' people', beds: (b, g) => [b != null && b !== '' ? b + ' bd' : '', g ? g + ' guests' : ''].filter(Boolean).join(' · '),
+      moveIn: 'Move-in', moveOut: 'Move-out', months: 'Months', monthly: 'Monthly', perMonth: '/mo', notes: 'Notes',
+      offTitle: 'Blocked dates', offAdd: 'Block dates', who: 'Applies to', allRes: 'All', reason: 'Reason', offEmpty: 'Nothing blocked.', ical: 'From synced calendar',
+      bizTitle: 'Your businesses', open: 'Open', todayCount: n => n + ' today', schedSub: 'Hours'
+    },
+    rates: 'Rates', noRates: 'No rate yet', addRes: { appt: 'Add team member', vehicles: 'Add vehicle', equipment: 'Add item', stays: 'Add property', longterm: 'Add property', venues: 'Add space or table' }
+  },
+  es: {
+    all: 'Todos los negocios', appt: 'Citas', switchLabel: 'Negocio',
+    menu: {
+      common: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', calendars: 'Calendarios', off: 'Días libres', settings: 'Ajustes' },
+      appt: { today: 'Hoy', list: 'Citas', offers: 'Servicios', resources: 'Equipo', clients: 'Clientes', off: 'Días libres' },
+      vehicles: { today: 'Hoy', list: 'Alquileres', resources: 'Flota', offers: 'Tarifas', off: 'Mantenimiento' },
+      equipment: { today: 'Hoy', list: 'Alquileres', resources: 'Inventario', offers: 'Tarifas', off: 'Fuera de servicio' },
+      stays: { today: 'Hoy', occupancy: 'Ocupación', list: 'Reservas', resources: 'Propiedades', offers: 'Tarifas y reglas', off: 'Fechas bloqueadas' },
+      longterm: { requests: 'Solicitudes', leases: 'Contratos', resources: 'Propiedades', offers: 'Tarifas' },
+      venues: { today: 'Hoy', week: 'Esta semana', list: 'Reservas', resources: 'Espacios y mesas', offers: 'Tarifas', off: 'Días cerrados' }
+    },
+    pa: { all: 'Nueva reserva', appt: 'Nueva cita', vehicles: 'Nuevo alquiler', equipment: 'Nuevo alquiler', stays: 'Nueva reserva', longterm: 'Nuevo contrato', venues: 'Nueva reserva' },
+    cols: {
+      appt: { when: 'Hora', who: 'Cliente', what: 'Servicio', res: 'Con' },
+      vehicles: { when: 'Fechas', who: 'Cliente', what: 'Tarifa', res: 'Vehículo' },
+      equipment: { when: 'Fechas', who: 'Cliente', what: 'Tarifa', res: 'Artículo' },
+      stays: { when: 'Estadía', who: 'Huésped', what: 'Tarifa', res: 'Propiedad' },
+      longterm: { when: 'Contrato', who: 'Inquilino', what: 'Tarifa', res: 'Propiedad' },
+      venues: { when: 'Cuándo', who: 'Cliente', what: 'Tarifa', res: 'Espacio' }
+    },
+    total: 'Total', status: 'Estado', prev: 'Anterior', next: 'Siguiente', today: 'Hoy', from: 'Desde', to: 'Hasta', apply: 'Aplicar', edit: 'Editar', del: 'Quitar', add: 'Añadir',
+    k: {
+      apptToday: 'Citas hoy', revToday: 'Ingresos de hoy', nextAppt: 'Próxima cita', noShows: 'No llegaron (30 días)', none: 'Ninguna',
+      pickups: 'Recogidos hoy', returns: 'Entregas hoy', outNow: 'Afuera ahora', availNow: 'Disponibles ahora',
+      checkins: 'Llegadas hoy', checkouts: 'Salidas hoy', occ: 'Ocupación (próximos 30 días)', revMonth: 'Ingresos del mes',
+      pending: 'Solicitudes por revisar', leasesActive: 'Contratos activos', occupied: 'Propiedades ocupadas', rentRoll: 'Renta mensual',
+      eventsToday: 'Eventos hoy', week: 'Próximos 7 días'
+    },
+    t: {
+      requests: 'Solicitudes esperando por ti', schedule: 'Agenda', noAppts: 'No hay citas este día.', dayOff: 'No trabaja',
+      pickupsT: 'Recogidos de hoy', returnsT: 'Entregas de hoy', fleetT: 'Estado de la flota', invT: 'Estado del inventario', noneToday: 'Nada hoy.',
+      arrivals: 'Llegan hoy', departures: 'Salen hoy', occT: 'Calendario de ocupación', noProps: 'Añade una propiedad para ver el calendario.',
+      reqEmpty: 'No hay solicitudes ahora. Las solicitudes de tu tienda salen aquí.', leasesT: 'Contratos actuales y próximos', leasesEmpty: 'Todavía no hay contratos.',
+      eventsT: 'Eventos de hoy', weekT: 'Eventos de la semana', noEvents: 'No hay eventos.', clientsT: 'Clientes', clientsEmpty: 'Tus clientes salen aquí después de su primera cita.', search: 'Buscar clientes',
+      visits: 'Visitas', lastVisit: 'Última visita', nextVisit: 'Próxima', spent: 'Gastado', contact: 'Contacto',
+      available: 'Disponible', rented: until => 'Afuera · regresa ' + until, booked: until => 'Ocupada hasta ' + until, leased: until => 'Alquilada hasta ' + until, blocked: 'Bloqueado', nextB: d => 'Próxima: ' + d, noNext: 'Sin reservas próximas',
+      synced: 'Calendario sincronizado', syncErr: 'Error al sincronizar', today: 'hoy', capacity: n => n + ' personas', beds: (b, g) => [b != null && b !== '' ? b + ' cuartos' : '', g ? g + ' huéspedes' : ''].filter(Boolean).join(' · '),
+      moveIn: 'Entrada', moveOut: 'Salida', months: 'Meses', monthly: 'Mensual', perMonth: '/mes', notes: 'Notas',
+      offTitle: 'Fechas bloqueadas', offAdd: 'Bloquear fechas', who: 'Aplica a', allRes: 'Todos', reason: 'Motivo', offEmpty: 'No hay nada bloqueado.', ical: 'Del calendario sincronizado',
+      bizTitle: 'Tus negocios', open: 'Abrir', todayCount: n => n + ' hoy', schedSub: 'Horario'
+    },
+    rates: 'Tarifas', noRates: 'Sin tarifa todavía', addRes: { appt: 'Añadir empleado', vehicles: 'Añadir vehículo', equipment: 'Añadir artículo', stays: 'Añadir propiedad', longterm: 'Añadir propiedad', venues: 'Añadir espacio o mesa' }
+  }
+}[LANG];
+
+const WS_ORDER = ['appt', 'vehicles', 'equipment', 'stays', 'longterm', 'venues'];
+const WS_APPT = ['barber', 'salon', 'nails', 'spa'];
+const WS_MENU = {
+  all: ['home', 'bookings', 'offers', 'resources', 'calendars', 'off', 'settings'],
+  appt: ['today', 'list', 'offers', 'resources', 'clients', 'off', 'calendars', 'settings'],
+  vehicles: ['today', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
+  equipment: ['today', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
+  stays: ['today', 'occupancy', 'list', 'resources', 'offers', 'off', 'calendars', 'settings'],
+  longterm: ['requests', 'leases', 'resources', 'offers', 'calendars', 'settings'],
+  venues: ['today', 'week', 'list', 'resources', 'offers', 'off', 'calendars', 'settings']
+};
+const WS_UNIT = { appt: 'fixed', vehicles: 'day', equipment: 'hour', stays: 'night', longterm: 'month', venues: 'hour' };
+const WS_KIND = { appt: 'person', vehicles: 'vehicle', equipment: 'equipment', stays: 'property', longterm: 'property', venues: 'space' };
+const DEAD = ['cancelada', 'no_show'];
+
+// ---------- which business each thing belongs to ----------
+function shopTypes() { try { return JSON.parse((S.data.shop || {}).business_types || '[]') || []; } catch (e) { return []; } }
+function wsOfService(s) {
+  const u = s.pricing_unit || 'fixed';
+  if (u === 'month') return 'longterm';
+  if (u === 'night') return 'stays';
+  const k = (S.data.serviceStaff.filter(l => l.service_id === s.id).map(l => (resById(l.staff_id) || {}).kind)[0]) || 'person';
+  return { vehicle: 'vehicles', equipment: 'equipment', space: 'venues', property: 'stays' }[k] || 'appt';
+}
+function wsOfStaff(r) {
+  const k = r.kind || 'person';
+  if (k !== 'property') return [{ person: 'appt', vehicle: 'vehicles', equipment: 'equipment', space: 'venues' }[k] || 'appt'];
+  const det = (() => { try { return JSON.parse(r.details || '{}') || {}; } catch (e) { return {}; } })();
+  const out = new Set(S.data.serviceStaff.filter(l => l.staff_id === r.id).map(l => svcById(l.service_id)).filter(Boolean).map(wsOfService).filter(w => w === 'stays' || w === 'longterm'));
+  if (!out.size) out.add(det.ws === 'longterm' ? 'longterm' : 'stays');
+  return [...out];
+}
+function workspaces() {
+  const set = new Set();
+  shopTypes().forEach(t => set.add(WS_APPT.includes(t) ? 'appt' : t));
+  S.data.services.forEach(s => set.add(wsOfService(s)));
+  S.data.staff.forEach(r => wsOfStaff(r).forEach(w => set.add(w)));
+  return WS_ORDER.filter(w => set.has(w));
+}
+function wsLabel(w) {
+  if (w === 'all') return WSL.all;
+  if (w === 'appt') { const a = shopTypes().filter(t => WS_APPT.includes(t)); return a.length === 1 ? WZ.types[a[0]][0] : WSL.appt; }
+  return WZ.types[w][0];
+}
+function curWs() {
+  const list = workspaces();
+  if (!list.length) return (S.ws = 'all');
+  const ok = w => (w === 'all' && list.length > 1) || list.includes(w);
+  if (S.ws && ok(S.ws)) return S.ws;
+  let saved = null; try { saved = localStorage.getItem('bd-ws:' + S.shop); } catch (e) {}
+  return (S.ws = saved && ok(saved) ? saved : list[0]);
+}
+function wsData(w) {
+  const d = S.data;
+  if (w === 'all') return d;
+  const services = d.services.filter(s => wsOfService(s) === w), ids = new Set(services.map(s => s.id));
+  return { ...d, services, staff: d.staff.filter(r => wsOfStaff(r).includes(w)), serviceStaff: d.serviceStaff.filter(l => ids.has(l.service_id)) };
+}
+function withWs(w, fn) { const full = S.data; S.data = wsData(w); try { return fn(); } finally { S.data = full; } }
+const mLabel = (w, k) => (WSL.menu[w] && WSL.menu[w][k]) || WSL.menu.common[k] || T.tabs[k] || k;
+
+// ---------- small helpers ----------
+const dStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const fT = d => d.toLocaleTimeString(T.loc, { hour: 'numeric', minute: '2-digit' });
+const fD = d => d.toLocaleDateString(T.loc, { weekday: 'short', month: 'short', day: 'numeric' });
+const fDT = d => fD(d) + ', ' + fT(d);
+const sameDay = (a, b) => ymd(a) === ymd(b);
+const kpi = (l, n, sub) => `<s-box padding="base" background="subdued" borderRadius="base"><s-stack gap="small-100"><s-text color="subdued">${l}</s-text><span class="bd-kpi">${n}</span>${sub ? `<s-text color="subdued">${sub}</s-text>` : ''}</s-stack></s-box>`;
+const kpis = arr => `<s-section><s-grid gridTemplateColumns="repeat(auto-fit, minmax(160px, 1fr))" gap="base">${arr.join('')}</s-grid></s-section>`;
+const badge = b => `<s-badge tone="${TONE[b.status] || 'neutral'}">${T.status[b.status] || b.status}</s-badge>`;
+const live = b => !DEAD.includes(b.status);
+const details = r => { try { return JSON.parse(r.details || '{}') || {}; } catch (e) { return {}; } };
+const loadingView = () => { $('#view').innerHTML = `<s-section><s-stack direction="inline" gap="small-200" alignItems="center"><s-spinner size="base"></s-spinner><s-text color="subdued">${T.loading}</s-text></s-stack></s-section>`; };
+
+async function wsBookings(w, from, to) {
+  const list = await bookings(from, to);
+  return w === 'all' ? list : list.filter(b => { const s = svcById(b.service_id); return s && wsOfService(s) === w; });
+}
+function whenFor(w, b) {
+  const a = fromSql(b.start_utc), z = fromSql(b.end_utc);
+  if (w === 'appt' || w === 'venues' || (b.pricing_unit || 'fixed') === 'fixed' || b.pricing_unit === 'hour') return sameDay(a, z) ? `${fD(a)} · ${fT(a)}–${fT(z)}` : `${fDT(a)} → ${fDT(z)}`;
+  if (w === 'longterm') return `${a.toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })} → ${z.toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })} · ${b.units || 1} ${T.lenUnit.month}`;
+  return `${fD(a)} → ${fD(z)} · ${b.units || 1} ${T.lenUnit[b.pricing_unit] || ''}`;
+}
+function actionCell(b) {
+  return b.status === 'solicitud'
+    ? `<s-stack direction="inline" gap="small-200"><s-button variant="primary" data-act="set-status" data-id="${b.id}" data-s="confirmada">${T.approve}</s-button><s-button tone="critical" data-act="set-status" data-id="${b.id}" data-s="cancelada">${T.decline}</s-button></s-stack>`
+    : statusSelect(b);
+}
+function wsTable(w, list, empty) {
+  if (!list.length) return `<s-paragraph color="subdued">${empty || T.noUp}</s-paragraph>`;
+  const c = WSL.cols[w] || WSL.cols.appt;
+  return `<s-table><s-table-header-row>
+    <s-table-header listSlot="primary">${c.who}</s-table-header><s-table-header listSlot="secondary">${c.when}</s-table-header>
+    <s-table-header>${c.res}</s-table-header><s-table-header>${c.what}</s-table-header>
+    <s-table-header format="currency">${WSL.total}</s-table-header><s-table-header listSlot="inline">${WSL.status}</s-table-header></s-table-header-row>
+    <s-table-body>${list.map(b => `<s-table-row>
+      <s-table-cell><s-stack gap="none"><s-text type="strong">${esc(b.customer_name)}</s-text><s-text color="subdued">${esc(b.customer_phone || b.customer_email || '')}</s-text></s-stack></s-table-cell>
+      <s-table-cell>${whenFor(w, b)}</s-table-cell><s-table-cell>${esc(b.staff_name)}</s-table-cell><s-table-cell>${esc(b.service_name)}</s-table-cell>
+      <s-table-cell>${money(b.price_cents)}</s-table-cell><s-table-cell>${actionCell(b)}</s-table-cell></s-table-row>`).join('')}</s-table-body></s-table>`;
+}
+function ratesFor(r) {
+  const s = S.data.serviceStaff.filter(l => l.staff_id === r.id).map(l => svcById(l.service_id)).filter(Boolean);
+  return s.length ? s.map(x => priceLabel(x)).join(' · ') : `<s-text color="subdued">${WSL.noRates}</s-text>`;
+}
+function resActions(r) {
+  return `<s-stack direction="inline" gap="small-200"><s-button variant="tertiary" data-act="edit-res" data-id="${r.id}">${WSL.edit}</s-button><s-button variant="tertiary" tone="critical" data-act="del-res" data-id="${r.id}">${WSL.del}</s-button></s-stack>`;
+}
+function nav(prefix, label) {
+  return `<s-stack direction="inline" gap="small-200" alignItems="center">
+    <s-button variant="secondary" data-act="${prefix}-prev" accessibilityLabel="${WSL.prev}">‹</s-button>
+    <s-button variant="secondary" data-act="${prefix}-today">${WSL.today}</s-button>
+    <s-button variant="secondary" data-act="${prefix}-next" accessibilityLabel="${WSL.next}">›</s-button>
+    <s-text type="strong">${label}</s-text></s-stack>`;
+}
+
+// ---------- switcher + menu ----------
+renderTabs = function () {
+  if (S.view === 'wizard' || !S.data) { $('#tabs').innerHTML = ''; return; }
+  const list = workspaces(), w = curWs();
+  const options = list.length > 1 ? ['all', ...list] : [];
+  $('#tabs').innerHTML = `${options.length ? `<div class="bd-ws" role="tablist" aria-label="${WSL.switchLabel}">${options.map(k =>
+      `<button type="button" role="tab" class="bd-ws-btn" data-act="ws" data-k="${k}" aria-selected="${k === w}">${esc(wsLabel(k))}</button>`).join('')}</div>` : ''}
+    <div class="bd-menu">${WS_MENU[w].map(k => `<s-button data-act="tab" data-k="${k}" variant="${S.view === k ? 'secondary' : 'tertiary'}" ${S.view === k ? 'aria-current="page"' : ''}>${esc(mLabel(w, k))}</s-button>`).join('')}
+    <s-badge tone="info">${esc(S.planLabel)}</s-badge></div>`;
+  const pa = $('#pa'); if (pa) pa.textContent = WSL.pa[w] || T.newBooking;
+};
+
+// ---------- views ----------
+const _render = render;
+render = async function () {
+  if (S.view === 'wizard' || !S.data) return _render();
+  const w = curWs();
+  if (S.view !== 'new' && !WS_MENU[w].includes(S.view)) S.view = WS_MENU[w][0];
+  // New items come preset for this business
+  if (S.edit && S.edit.item && !S.edit.item.id && w !== 'all') {
+    if (S.edit.view === 'offers' && !S.edit.item.pricing_unit) S.edit.item = { pricing_unit: WS_UNIT[w], mode: w === 'longterm' ? 'request' : undefined, min_units: w === 'stays' ? 2 : w === 'longterm' ? 6 : 1, online: 1 };
+    if (S.edit.view === 'resources' && !S.edit.item.kind) S.edit.item = { kind: WS_KIND[w], details: w === 'longterm' ? '{"ws":"longterm"}' : undefined };
+  }
+  if (S.edit && S.edit.view !== S.view) S.edit = null;
+  renderTabs();
+  const v = $('#view');
+  try {
+    if (w === 'all') {
+      await _render();
+      if (S.view === 'home') v.insertAdjacentHTML('afterbegin', await bizCards());
+      return;
+    }
+    if (S.view === 'offers' || S.view === 'new' || S.view === 'settings' || S.view === 'calendars') {
+      withWs(w, () => _render());
+      if (S.view === 'offers') { const sec = [...v.querySelectorAll('s-section')].find(x => x.getAttribute('heading') === T.tabs.offers); if (sec) sec.setAttribute('heading', mLabel(w, 'offers')); }
+      return;
+    }
+    loadingView();
+    const fn = VIEWS[S.view];
+    if (fn) await fn(w, v);
+  } catch (e) { console.error(e); v.innerHTML = `<s-section><s-banner tone="critical">${T.failed}</s-banner></s-section>`; }
+};
+const _rnb = renderNewBooking;
+renderNewBooking = function () { return withWs(curWs(), () => _rnb()); };
+
+const VIEWS = {
+  today: (w, v) => ({ appt: apptToday, vehicles: rentToday, equipment: rentToday, stays: staysToday, venues: venuesToday }[w])(w, v),
+  list: listView, resources: resourcesView, clients: clientsView, off: offView,
+  occupancy: occupancyView, requests: requestsView, leases: leasesView, week: weekView
+};
+
+// All businesses: summary cards on top of the general overview
+async function bizCards() {
+  const list = workspaces(); if (list.length < 2) return '';
+  const t0 = dStart(new Date()), all = await bookings(t0, addD(t0, 1));
+  return `<s-section heading="${WSL.t.bizTitle}"><s-grid gridTemplateColumns="repeat(auto-fit, minmax(200px, 1fr))" gap="base">${list.map(w => {
+    const n = all.filter(b => live(b) && (s => s && wsOfService(s) === w)(svcById(b.service_id))).length;
+    return `<s-clickable data-act="ws" data-k="${w}" border="base" borderRadius="base" padding="base"><s-stack gap="small-100"><s-text type="strong">${esc(wsLabel(w))}</s-text><s-text color="subdued">${WSL.t.todayCount(n)}</s-text></s-stack></s-clickable>`;
+  }).join('')}</s-grid></s-section>`;
+}
+
+// --- Appointments: day schedule by team member
+async function apptToday(w, v) {
+  const day = S.day ? new Date(S.day + 'T00:00:00') : dStart(new Date()), d = wsData(w);
+  const [list, month] = await Promise.all([wsBookings(w, day, addD(day, 1)), wsBookings(w, addD(dStart(new Date()), -30), addD(dStart(new Date()), 1))]);
+  const now = new Date(), isToday = sameDay(day, now);
+  const liveL = list.filter(live), nextA = liveL.filter(b => fromSql(b.start_utc) > now && b.status !== 'solicitud')[0];
+  const rev = liveL.filter(b => b.status !== 'solicitud').reduce((t, b) => t + b.price_cents, 0);
+  const people = d.staff, dow = day.getDay();
+  const reqs = list.filter(b => b.status === 'solicitud');
+  v.innerHTML = `<s-stack gap="base">
+    ${kpis([kpi(WSL.k.apptToday, liveL.length), kpi(WSL.k.revToday, money(rev)), kpi(WSL.k.nextAppt, nextA && isToday ? fT(fromSql(nextA.start_utc)) : WSL.k.none, nextA && isToday ? esc(nextA.customer_name) : ''), kpi(WSL.k.noShows, month.filter(b => b.status === 'no_show').length)])}
+    ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
+    <s-section><s-stack gap="base">${nav('day', day.toLocaleDateString(T.loc, { weekday: 'long', month: 'long', day: 'numeric' }))}
+      ${people.length ? `<div class="bd-cols">${people.map(p => {
+        const h = S.data.hours.find(x => x.staff_id === p.id && x.dow === dow);
+        const mine = list.filter(b => b.staff_id === p.id && b.status !== 'solicitud');
+        return `<div class="bd-col"><div class="bd-col-h"><s-stack gap="none"><s-text type="strong">${esc(p.name)}</s-text><s-text color="subdued">${h ? `${tLabel(h.open_min)}–${tLabel(h.close_min)}` : WSL.t.dayOff}</s-text></s-stack><s-badge>${mine.filter(live).length}</s-badge></div>
+          ${mine.length ? mine.map(b => { const a = fromSql(b.start_utc), z = fromSql(b.end_utc); return `<div class="bd-card${DEAD.includes(b.status) ? ' is-dead' : ''}${isToday && a <= now && z > now ? ' is-now' : ''}">
+            <div class="bd-card-t">${fT(a)} – ${fT(z)}</div><s-text type="strong">${esc(b.customer_name)}</s-text><s-text color="subdued">${esc(b.service_name)} · ${money(b.price_cents)}</s-text>
+            ${b.customer_phone ? `<s-link href="tel:${esc(b.customer_phone)}">${esc(b.customer_phone)}</s-link>` : ''}${statusSelect(b)}</div>`; }).join('') : `<p class="bd-empty">${h ? WSL.t.noAppts : WSL.t.dayOff}</p>`}</div>`;
+      }).join('')}</div>` : `<s-paragraph color="subdued">${T.res.empty}</s-paragraph>`}</s-stack></s-section></s-stack>`;
+}
+
+// --- Vehicles and equipment: pick-ups, returns and live fleet status
+async function rentToday(w, v) {
+  const t0 = dStart(new Date()), now = new Date(), d = wsData(w);
+  const [list, blocks] = await Promise.all([wsBookings(w, addD(t0, -60), addD(t0, 120)), api('/api/admin/blocks')]);
+  const L = list.filter(b => live(b) && b.status !== 'solicitud');
+  const pick = L.filter(b => sameDay(fromSql(b.start_utc), now)), ret = L.filter(b => sameDay(fromSql(b.end_utc), now));
+  const status = fleetStatus(d.staff, L, (blocks.blocks || []), now);
+  const out = status.filter(s => s.state === 'out').length, avail = status.filter(s => s.state === 'free').length;
+  const reqs = list.filter(b => b.status === 'solicitud');
+  v.innerHTML = `<s-stack gap="base">
+    ${kpis([kpi(WSL.k.pickups, pick.length), kpi(WSL.k.returns, ret.length), kpi(WSL.k.outNow, out), kpi(WSL.k.availNow, `${avail}/${d.staff.length}`)])}
+    ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
+    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
+      <s-section heading="${WSL.t.pickupsT}">${miniList(pick, b => fT(fromSql(b.start_utc)))}</s-section>
+      <s-section heading="${WSL.t.returnsT}">${miniList(ret, b => fT(fromSql(b.end_utc)))}</s-section></s-grid>
+    <s-section heading="${w === 'equipment' ? WSL.t.invT : WSL.t.fleetT}">${statusTable(w, status)}</s-section></s-stack>`;
+}
+function miniList(list, timeOf) {
+  if (!list.length) return `<s-paragraph color="subdued">${WSL.t.noneToday}</s-paragraph>`;
+  return `<s-stack gap="small-200">${list.map(b => `<s-box padding="small-200" border="base" borderRadius="base"><s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+    <s-stack gap="none"><s-text type="strong">${timeOf(b)} · ${esc(b.staff_name)}</s-text><s-text color="subdued">${esc(b.customer_name)}${b.customer_phone ? ' · ' + esc(b.customer_phone) : ''}</s-text></s-stack>${statusSelect(b)}</s-stack></s-box>`).join('')}</s-stack>`;
+}
+function fleetStatus(res, L, blocks, now) {
+  return res.map(r => {
+    const mine = L.filter(b => b.staff_id === r.id);
+    const cur = mine.find(b => fromSql(b.start_utc) <= now && fromSql(b.end_utc) > now);
+    const blk = blocks.find(b => (!b.staff_id || b.staff_id === r.id) && fromSql(b.start_utc) <= now && fromSql(b.end_utc) > now);
+    const nxt = mine.filter(b => fromSql(b.start_utc) > now).sort((a, b) => a.start_utc < b.start_utc ? -1 : 1)[0];
+    return { r, cur, blk, nxt, state: cur ? 'out' : blk ? 'blocked' : 'free' };
+  });
+}
+function statusTable(w, rows) {
+  if (!rows.length) return `<s-paragraph color="subdued">${T.res.empty}</s-paragraph>`;
+  const c = WSL.cols[w] || WSL.cols.appt, t = WSL.t;
+  return `<s-table><s-table-header-row><s-table-header listSlot="primary">${c.res}</s-table-header><s-table-header listSlot="inline">${WSL.status}</s-table-header><s-table-header listSlot="secondary">${WSL.next}</s-table-header><s-table-header>${WSL.rates}</s-table-header><s-table-header></s-table-header></s-table-header-row>
+    <s-table-body>${rows.map(({ r, cur, blk, nxt, state }) => {
+      const det = details(r);
+      const sub = w === 'stays' || w === 'longterm' ? t.beds(det.bedrooms, det.guests) : w === 'venues' ? (det.guests ? t.capacity(det.guests) : '') : w === 'vehicles' ? [det.plate, det.seats ? det.seats + ' 👤' : ''].filter(Boolean).join(' · ') : (r.role || '');
+      const until = cur ? (w === 'stays' || w === 'longterm' ? fD(fromSql(cur.end_utc)) : fDT(fromSql(cur.end_utc))) : '';
+      const st = state === 'out' ? `<s-badge tone="info">${w === 'stays' ? t.booked(until) : w === 'longterm' ? t.leased(until) : t.rented(until)}</s-badge>`
+        : state === 'blocked' ? `<s-badge tone="warning">${t.blocked}${blk.reason ? ' · ' + esc(blk.reason) : ''}</s-badge>` : `<s-badge tone="success">${t.available}</s-badge>`;
+      const sync = r.ical_import_url ? `<s-badge tone="${String(r.ical_status || '').startsWith('error') ? 'critical' : 'success'}">${String(r.ical_status || '').startsWith('error') ? t.syncErr : t.synced}</s-badge>` : '';
+      return `<s-table-row><s-table-cell><s-stack gap="none"><s-text type="strong">${esc(r.name)}</s-text>${sub ? `<s-text color="subdued">${esc(sub)}</s-text>` : ''}</s-stack></s-table-cell>
+        <s-table-cell><s-stack direction="inline" gap="small-100">${st}${sync}</s-stack></s-table-cell>
+        <s-table-cell>${nxt ? `${fD(fromSql(nxt.start_utc))} · ${esc(nxt.customer_name)}` : `<s-text color="subdued">${t.noNext}</s-text>`}</s-table-cell>
+        <s-table-cell>${ratesFor(r)}</s-table-cell><s-table-cell>${resActions(r)}</s-table-cell></s-table-row>`;
+    }).join('')}</s-table-body></s-table>`;
+}
+
+// --- Short-term stays: arrivals, departures, occupancy
+async function staysToday(w, v) {
+  const t0 = dStart(new Date()), now = new Date(), d = wsData(w);
+  const list = await wsBookings(w, addD(t0, -90), addD(t0, 60));
+  const L = list.filter(b => live(b) && b.status !== 'solicitud');
+  const ins = L.filter(b => sameDay(fromSql(b.start_utc), now)), outs = L.filter(b => sameDay(fromSql(b.end_utc), now));
+  const nights = d.staff.length * 30, end = addD(t0, 30);
+  let used = 0; L.forEach(b => { for (let x = dStart(fromSql(b.start_utc)); x < dStart(fromSql(b.end_utc)); x = addD(x, 1)) if (x >= t0 && x < end) used++; });
+  const m0 = new Date(now.getFullYear(), now.getMonth(), 1), m1 = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const rev = L.filter(b => fromSql(b.start_utc) >= m0 && fromSql(b.start_utc) < m1).reduce((t, b) => t + b.price_cents, 0);
+  const reqs = list.filter(b => b.status === 'solicitud');
+  v.innerHTML = `<s-stack gap="base">
+    ${kpis([kpi(WSL.k.checkins, ins.length), kpi(WSL.k.checkouts, outs.length), kpi(WSL.k.occ, nights ? Math.round(used / nights * 100) + '%' : '—'), kpi(WSL.k.revMonth, money(rev))])}
+    ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
+    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
+      <s-section heading="${WSL.t.arrivals}">${miniList(ins, b => fT(fromSql(b.start_utc)))}</s-section>
+      <s-section heading="${WSL.t.departures}">${miniList(outs, b => fT(fromSql(b.end_utc)))}</s-section></s-grid>
+    <s-section heading="${WSL.t.occT}">${await occGrid(w, t0, 14, L)}</s-section></s-stack>`;
+}
+async function occupancyView(w, v) {
+  const from = S.occ ? new Date(S.occ + 'T00:00:00') : dStart(new Date());
+  const list = (await wsBookings(w, addD(from, -60), addD(from, 31))).filter(live);
+  v.innerHTML = `<s-section><s-stack gap="base">${nav('occ', `${fD(from)} – ${fD(addD(from, 27))}`)}${await occGrid(w, from, 28, list, true)}</s-stack></s-section>`;
+}
+async function occGrid(w, from, days, list, withBlocks = true) {
+  const props = wsData(w).staff;
+  if (!props.length) return `<s-paragraph color="subdued">${WSL.t.noProps}</s-paragraph>`;
+  const blocks = withBlocks ? ((await api('/api/admin/blocks')).blocks || []) : [];
+  const ds = Array.from({ length: days }, (_, i) => addD(from, i)), today = ymd(new Date());
+  const head = ds.map(x => `<th class="${ymd(x) === today ? 'is-today' : ''}${[0, 6].includes(x.getDay()) ? ' is-we' : ''}"><span>${x.toLocaleDateString(T.loc, { weekday: 'narrow' })}</span>${x.getDate()}</th>`).join('');
+  const rows = props.map(p => {
+    let prev = null;
+    const cells = ds.map(x => {
+      const key = ymd(x);
+      const b = list.find(b => b.staff_id === p.id && ymd(fromSql(b.start_utc)) <= key && key < ymd(fromSql(b.end_utc)));
+      const bl = !b && blocks.find(k => (!k.staff_id || k.staff_id === p.id) && fromSql(k.start_utc) < addD(x, 1) && fromSql(k.end_utc) > addD(x, 0.5));
+      const id = b ? b.id : bl ? 'bl' + bl.id : null, first = id && id !== prev; prev = id;
+      if (b) return `<td class="bd-occ ${b.status === 'solicitud' ? 'is-req' : 'is-bk'}${first ? ' is-first' : ''}" title="${esc(b.customer_name)} · ${whenFor(w, b)}">${first ? esc(String(b.customer_name).split(' ')[0]) : ''}</td>`;
+      if (bl) return `<td class="bd-occ is-bl${first ? ' is-first' : ''}" title="${esc(bl.reason || (bl.source === 'ical' ? WSL.t.ical : WSL.t.blocked))}">${first ? (bl.source === 'ical' ? 'iCal' : '×') : ''}</td>`;
+      return `<td class="bd-occ${key === today ? ' is-today' : ''}"></td>`;
+    }).join('');
+    return `<tr><th class="bd-occ-name">${esc(p.name)}</th>${cells}</tr>`;
+  }).join('');
+  return `<div class="bd-occ-wrap"><table class="bd-occ-t"><thead><tr><th class="bd-occ-name"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="bd-legend"><span><i class="is-bk"></i>${T.status.confirmada}</span><span><i class="is-req"></i>${T.status.solicitud}</span><span><i class="is-bl"></i>${WSL.t.blocked}</span></div>`;
+}
+
+// --- Long term: requests and leases
+async function requestsView(w, v) {
+  const t0 = dStart(new Date());
+  const [list, leases] = await Promise.all([wsBookings(w, addD(t0, -60), addD(t0, 730)), wsBookings(w, addD(t0, -800), addD(t0, 730))]);
+  const reqs = list.filter(b => b.status === 'solicitud'), now = new Date(), d = wsData(w);
+  const act = leases.filter(b => live(b) && b.status !== 'solicitud' && fromSql(b.end_utc) > now && fromSql(b.start_utc) <= now);
+  const occ = new Set(act.map(b => b.staff_id)).size, roll = act.reduce((t, b) => t + Math.round(b.price_cents / (b.units || 1)), 0);
+  v.innerHTML = `<s-stack gap="base">${kpis([kpi(WSL.k.pending, reqs.length), kpi(WSL.k.leasesActive, act.length), kpi(WSL.k.occupied, `${occ}/${d.staff.length}`), kpi(WSL.k.rentRoll, money(roll))])}
+    <s-section heading="${WSL.t.requests}">${reqs.length ? `<s-stack gap="base">${reqs.map(b => { const a = fromSql(b.start_utc), z = fromSql(b.end_utc), t = WSL.t; return `<s-box padding="base" border="base" borderRadius="base"><s-stack gap="small-200">
+      <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base"><s-stack gap="none"><s-text type="strong">${esc(b.customer_name)} · ${esc(b.staff_name)}</s-text><s-text color="subdued">${esc([b.customer_phone, b.customer_email].filter(Boolean).join(' · '))}</s-text></s-stack>${actionCell(b)}</s-stack>
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(130px, 1fr))" gap="small-200">
+        <s-stack gap="none"><s-text color="subdued">${t.moveIn}</s-text><s-text type="strong">${a.toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-text></s-stack>
+        <s-stack gap="none"><s-text color="subdued">${t.moveOut}</s-text><s-text type="strong">${z.toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-text></s-stack>
+        <s-stack gap="none"><s-text color="subdued">${t.months}</s-text><s-text type="strong">${b.units || 1}</s-text></s-stack>
+        <s-stack gap="none"><s-text color="subdued">${t.monthly}</s-text><s-text type="strong">${money(Math.round(b.price_cents / (b.units || 1)))}</s-text></s-stack>
+        <s-stack gap="none"><s-text color="subdued">${WSL.total}</s-text><s-text type="strong">${money(b.price_cents)}</s-text></s-stack></s-grid>
+      ${b.notes ? `<s-text color="subdued">${t.notes}: ${esc(b.notes)}</s-text>` : ''}</s-stack></s-box>`; }).join('')}</s-stack>` : `<s-paragraph color="subdued">${WSL.t.reqEmpty}</s-paragraph>`}</s-section></s-stack>`;
+}
+async function leasesView(w, v) {
+  const t0 = dStart(new Date()), now = new Date();
+  const list = (await wsBookings(w, addD(t0, -800), addD(t0, 730))).filter(b => live(b) && b.status !== 'solicitud' && fromSql(b.end_utc) > now);
+  const t = WSL.t;
+  v.innerHTML = `<s-section heading="${t.leasesT}">${list.length ? `<s-table><s-table-header-row><s-table-header listSlot="primary">${WSL.cols.longterm.who}</s-table-header><s-table-header>${WSL.cols.longterm.res}</s-table-header><s-table-header listSlot="secondary">${t.moveIn}</s-table-header><s-table-header>${t.moveOut}</s-table-header><s-table-header format="numeric">${t.months}</s-table-header><s-table-header format="currency">${t.monthly}</s-table-header><s-table-header listSlot="inline">${WSL.status}</s-table-header></s-table-header-row><s-table-body>
+    ${list.map(b => `<s-table-row><s-table-cell><s-stack gap="none"><s-text type="strong">${esc(b.customer_name)}</s-text><s-text color="subdued">${esc(b.customer_phone || b.customer_email || '')}</s-text></s-stack></s-table-cell><s-table-cell>${esc(b.staff_name)}</s-table-cell>
+      <s-table-cell>${fromSql(b.start_utc).toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-table-cell><s-table-cell>${fromSql(b.end_utc).toLocaleDateString(T.loc, { month: 'short', day: 'numeric', year: 'numeric' })}</s-table-cell>
+      <s-table-cell>${b.units || 1}</s-table-cell><s-table-cell>${money(Math.round(b.price_cents / (b.units || 1)))}${t.perMonth}</s-table-cell><s-table-cell>${statusSelect(b)}</s-table-cell></s-table-row>`).join('')}
+    </s-table-body></s-table>` : `<s-paragraph color="subdued">${t.leasesEmpty}</s-paragraph>`}</s-section>`;
+}
+
+// --- Venues: today and week agenda
+async function venuesToday(w, v) {
+  const t0 = dStart(new Date());
+  const [today, week, month] = await Promise.all([wsBookings(w, t0, addD(t0, 1)), wsBookings(w, t0, addD(t0, 8)), wsBookings(w, new Date(t0.getFullYear(), t0.getMonth(), 1), new Date(t0.getFullYear(), t0.getMonth() + 1, 1))]);
+  const reqs = (await wsBookings(w, addD(t0, -30), addD(t0, 365))).filter(b => b.status === 'solicitud');
+  const L = today.filter(b => live(b) && b.status !== 'solicitud');
+  v.innerHTML = `<s-stack gap="base">${kpis([kpi(WSL.k.eventsToday, L.length), kpi(WSL.k.pending, reqs.length), kpi(WSL.k.week, week.filter(b => live(b) && b.status !== 'solicitud').length), kpi(WSL.k.revMonth, money(month.filter(b => live(b) && b.status !== 'solicitud').reduce((t, b) => t + b.price_cents, 0)))])}
+    ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
+    <s-section heading="${WSL.t.eventsT}">${miniList(L, b => `${fT(fromSql(b.start_utc))}–${fT(fromSql(b.end_utc))}`)}</s-section></s-stack>`;
+}
+async function weekView(w, v) {
+  const from = S.wk ? new Date(S.wk + 'T00:00:00') : dStart(new Date());
+  const list = (await wsBookings(w, from, addD(from, 7))).filter(live);
+  const today = ymd(new Date());
+  v.innerHTML = `<s-section><s-stack gap="base">${nav('wk', `${fD(from)} – ${fD(addD(from, 6))}`)}<div class="bd-cols bd-week">${Array.from({ length: 7 }, (_, i) => addD(from, i)).map(x => {
+    const evs = list.filter(b => sameDay(fromSql(b.start_utc), x));
+    return `<div class="bd-col${ymd(x) === today ? ' is-today' : ''}"><div class="bd-col-h"><s-text type="strong">${x.toLocaleDateString(T.loc, { weekday: 'short', day: 'numeric' })}</s-text><s-badge>${evs.length}</s-badge></div>
+      ${evs.length ? evs.map(b => `<div class="bd-card${b.status === 'solicitud' ? ' is-req' : ''}"><div class="bd-card-t">${fT(fromSql(b.start_utc))}–${fT(fromSql(b.end_utc))}</div><s-text type="strong">${esc(b.staff_name)}</s-text><s-text color="subdued">${esc(b.customer_name)} · ${money(b.price_cents)}</s-text>${badge(b)}</div>`).join('') : `<p class="bd-empty">${WSL.t.noEvents}</p>`}</div>`;
+  }).join('')}</div></s-stack></s-section>`;
+}
+
+// --- Lists, resources, clients, blocked dates (shared, worded per business)
+async function listView(w, v) {
+  const r = S.range || (S.range = { from: ymd(new Date()), to: ymd(addD(new Date(), 30)) });
+  const list = await wsBookings(w, new Date(r.from + 'T00:00:00'), addD(new Date(r.to + 'T00:00:00'), 1));
+  v.innerHTML = `<s-section><s-stack gap="base">
+    <s-stack direction="inline" gap="base" alignItems="end"><s-date-field id="rf" label="${WSL.from}" value="${r.from}"></s-date-field><s-date-field id="rt" label="${WSL.to}" value="${r.to}"></s-date-field><s-button data-act="range">${WSL.apply}</s-button></s-stack>
+    ${wsTable(w, list)}</s-stack></s-section>`;
+}
+async function resourcesView(w, v) {
+  const d = wsData(w), e = S.edit, t0 = dStart(new Date()), now = new Date();
+  let body;
+  if (w === 'appt') {
+    const today = await wsBookings(w, t0, addD(t0, 1));
+    body = d.staff.length ? `<s-table><s-table-header-row><s-table-header listSlot="primary">${T.cols.name}</s-table-header><s-table-header listSlot="secondary">${WSL.t.schedSub}</s-table-header><s-table-header listSlot="inline">${WSL.today}</s-table-header><s-table-header></s-table-header></s-table-header-row><s-table-body>
+      ${d.staff.map(p => { const hs = S.data.hours.filter(h => h.staff_id === p.id).sort((a, b) => a.dow - b.dow); return `<s-table-row><s-table-cell><s-stack gap="none"><s-text type="strong">${esc(p.name)}</s-text>${p.role ? `<s-text color="subdued">${esc(p.role)}</s-text>` : ''}</s-stack></s-table-cell>
+        <s-table-cell>${hs.length ? hs.map(h => T.dow[h.dow].slice(0, 3)).join(', ') + ` · ${tLabel(hs[0].open_min)}–${tLabel(hs[0].close_min)}` : T.none}</s-table-cell>
+        <s-table-cell><s-badge>${today.filter(b => b.staff_id === p.id && live(b)).length}</s-badge></s-table-cell><s-table-cell>${resActions(p)}</s-table-cell></s-table-row>`; }).join('')}
+      </s-table-body></s-table>` : `<s-paragraph color="subdued">${T.res.empty}</s-paragraph>`;
+  } else {
+    const back = w === 'longterm' ? -800 : -90;
+    const [list, blocks] = await Promise.all([wsBookings(w, addD(t0, back), addD(t0, w === 'longterm' ? 730 : 120)), api('/api/admin/blocks')]);
+    body = statusTable(w, fleetStatus(d.staff, list.filter(b => live(b) && b.status !== 'solicitud'), blocks.blocks || [], now));
+  }
+  v.innerHTML = `<s-stack gap="base">${e ? withWs(w, () => resourceForm(e.item)) : ''}
+    <s-section heading="${mLabel(w, 'resources')}"><s-stack gap="base"><s-stack direction="inline"><s-button data-act="edit-res">${WSL.addRes[w]}</s-button></s-stack>${body}</s-stack></s-section></s-stack>`;
+  if (e) syncResForm();
+}
+async function clientsView(w, v) {
+  const t0 = dStart(new Date()), now = new Date();
+  const list = (await wsBookings(w, addD(t0, -365), addD(t0, 90))).filter(b => b.status !== 'cancelada');
+  const map = new Map();
+  list.forEach(b => {
+    const key = (b.customer_email || b.customer_phone || b.customer_name || '').toLowerCase();
+    const c = map.get(key) || { name: b.customer_name, phone: b.customer_phone, email: b.customer_email, visits: 0, spent: 0, last: null, next: null };
+    const a = fromSql(b.start_utc);
+    if (a <= now) { if (b.status !== 'no_show' && b.status !== 'solicitud') { c.visits++; c.spent += b.price_cents; } if (!c.last || a > c.last) c.last = a; }
+    else if (b.status !== 'no_show' && (!c.next || a < c.next)) c.next = a;
+    map.set(key, c);
+  });
+  const rows = [...map.values()].sort((a, b) => (b.last || 0) - (a.last || 0)), t = WSL.t;
+  v.innerHTML = `<s-section heading="${t.clientsT} (${rows.length})"><s-stack gap="base">
+    ${rows.length ? `<s-search-field id="cl-q" label="${t.search}" labelAccessibilityVisibility="exclusive" placeholder="${t.search}"></s-search-field>
+    <s-table><s-table-header-row><s-table-header listSlot="primary">${WSL.cols.appt.who}</s-table-header><s-table-header listSlot="secondary">${t.contact}</s-table-header><s-table-header format="numeric">${t.visits}</s-table-header><s-table-header>${t.lastVisit}</s-table-header><s-table-header listSlot="inline">${t.nextVisit}</s-table-header><s-table-header format="currency">${t.spent}</s-table-header></s-table-header-row><s-table-body>
+    ${rows.map(c => `<s-table-row data-q="${esc((c.name + ' ' + (c.phone || '') + ' ' + (c.email || '')).toLowerCase())}"><s-table-cell><s-text type="strong">${esc(c.name)}</s-text></s-table-cell><s-table-cell>${esc([c.phone, c.email].filter(Boolean).join(' · '))}</s-table-cell>
+      <s-table-cell>${c.visits}</s-table-cell><s-table-cell>${c.last ? fD(c.last) : T.none}</s-table-cell><s-table-cell>${c.next ? `<s-badge tone="info">${fD(c.next)}</s-badge>` : T.none}</s-table-cell><s-table-cell>${money(c.spent)}</s-table-cell></s-table-row>`).join('')}
+    </s-table-body></s-table>` : `<s-paragraph color="subdued">${t.clientsEmpty}</s-paragraph>`}</s-stack></s-section>`;
+}
+async function offView(w, v) {
+  const d = wsData(w), ids = new Set(d.staff.map(r => r.id)), t = WSL.t, today = ymd(new Date());
+  const list = ((await api('/api/admin/blocks')).blocks || []).filter(b => !b.staff_id || ids.has(b.staff_id));
+  v.innerHTML = `<s-stack gap="base"><s-section heading="${t.offAdd}"><s-stack gap="base">
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap="base">
+        <s-select id="ob-who" label="${t.who}"><s-option value="">${t.allRes}</s-option>${d.staff.map(s => `<s-option value="${s.id}">${esc(s.name)}</s-option>`).join('')}</s-select>
+        <s-date-field id="ob-from" label="${WSL.from}" value="${today}"></s-date-field><s-date-field id="ob-to" label="${WSL.to}" value="${today}"></s-date-field>
+        <s-text-field id="ob-reason" label="${t.reason}" placeholder="${T.off.reasonPh}"></s-text-field>
+      </s-grid><s-stack direction="inline"><s-button variant="primary" data-act="add-block">${t.offAdd}</s-button></s-stack></s-stack></s-section>
+    <s-section heading="${mLabel(w, 'off')}">${list.length ? `<s-table><s-table-header-row><s-table-header listSlot="primary">${t.who}</s-table-header><s-table-header>${WSL.from}</s-table-header><s-table-header>${WSL.to}</s-table-header><s-table-header listSlot="secondary">${t.reason}</s-table-header><s-table-header></s-table-header></s-table-header-row><s-table-body>
+      ${list.map(b => `<s-table-row><s-table-cell>${esc(b.staff_name || t.allRes)}</s-table-cell><s-table-cell>${fromSql(b.start_utc).toLocaleDateString(T.loc)}</s-table-cell><s-table-cell>${new Date(fromSql(b.end_utc) - 1).toLocaleDateString(T.loc)}</s-table-cell>
+        <s-table-cell>${esc(b.reason || (b.source === 'ical' ? t.ical : ''))}</s-table-cell><s-table-cell>${b.source === 'ical' ? `<s-badge>iCal</s-badge>` : `<s-button variant="tertiary" tone="critical" data-act="del-block" data-id="${b.id}">${WSL.del}</s-button>`}</s-table-cell></s-table-row>`).join('')}
+      </s-table-body></s-table>` : `<s-paragraph color="subdued">${t.offEmpty}</s-paragraph>`}</s-section></s-stack>`;
+}
+
+// ---------- events for the new screens ----------
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act;
+  const shift = (key, days) => { const base = S[key] ? new Date(S[key] + 'T00:00:00') : dStart(new Date()); S[key] = days === 0 ? null : ymd(addD(base, days)); render(); };
+  if (a === 'ws') { S.ws = el.dataset.k; try { localStorage.setItem('bd-ws:' + S.shop, S.ws); } catch (err) {} S.view = WS_MENU[S.ws][0]; S.edit = null; S.nb = null; window.scrollTo(0, 0); return render(); }
+  if (a === 'day-prev') return shift('day', -1); if (a === 'day-next') return shift('day', 1); if (a === 'day-today') return shift('day', 0);
+  if (a === 'occ-prev') return shift('occ', -14); if (a === 'occ-next') return shift('occ', 14); if (a === 'occ-today') return shift('occ', 0);
+  if (a === 'wk-prev') return shift('wk', -7); if (a === 'wk-next') return shift('wk', 7); if (a === 'wk-today') return shift('wk', 0);
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'cl-q') return;
+  const q = String(e.target.value || '').toLowerCase().trim();
+  document.querySelectorAll('s-table-row[data-q]').forEach(r => { r.hidden = q && !r.dataset.q.includes(q); });
+});
+
+// Remember which business a new property belongs to (stays or long term) so it shows in the right place
+const _saveRes = saveRes;
+saveRes = async function (id) {
+  const w = curWs();
+  if (w === 'longterm' && !id && val('rs-kind') === 'property') {
+    const name = val('rs-name'); if (!name) return toast(T.failed, true);
+    const days = [0, 1, 2, 3, 4, 5, 6].filter(x => checked('rs-on-' + x)).map(dow => ({ dow, open_min: num('rs-o-' + dow), close_min: num('rs-c-' + dow) }));
+    const r = await api('/api/admin/staff', { method: 'POST', body: JSON.stringify({ name, kind: 'property', details: { bedrooms: num('rs-bedrooms'), guests: num('rs-guests'), address: val('rs-address'), ws: 'longterm' }, hours: days }) });
+    if (!r.ok) return toast(r.error === 'plan_limit' ? T.res.limit : T.failed, true);
+    toast(T.saved); S.edit = null; return load();
+  }
+  return _saveRes(id);
+};
+
+// Styles for the switcher, schedule columns and occupancy calendar (mobile first)
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .bd-ws{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin-bottom:6px;border-bottom:1px solid #e3e3e3}
+  .bd-ws::-webkit-scrollbar{display:none}
+  .bd-ws-btn{flex:0 0 auto;font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;border:1px solid #d4d4d4;background:#fff;color:#303030;cursor:pointer;white-space:nowrap}
+  .bd-ws-btn:hover{background:#f3f3f3}
+  .bd-ws-btn[aria-selected=true]{background:#0A0A0A;border-color:#0A0A0A;color:#fff}
+  .bd-ws-btn:focus-visible{outline:2px solid #12A386;outline-offset:2px}
+  .bd-menu{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:12px}
+  .bd-menu::-webkit-scrollbar{display:none}
+  .bd-menu>*{flex:0 0 auto}
+  .bd-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .bd-col{background:#f7f7f7;border-radius:12px;padding:10px;min-height:120px}
+  .bd-col.is-today{box-shadow:inset 0 0 0 2px #12A386}
+  .bd-col-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .bd-card{background:#fff;border:1px solid #e3e3e3;border-left:4px solid #12A386;border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}
+  .bd-card.is-now{border-left-color:#0A0A0A;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .bd-card.is-req{border-left-color:#E8A317}
+  .bd-card.is-dead{opacity:.55;border-left-color:#bbb}
+  .bd-card-t{font-size:12px;font-weight:700;color:#12A386;font-variant-numeric:tabular-nums}
+  .bd-empty{margin:8px 2px;color:#8a8a8a;font-size:13px}
+  .bd-occ-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #e3e3e3;border-radius:10px}
+  .bd-occ-t{border-collapse:collapse;width:100%;min-width:640px;font-size:12px}
+  .bd-occ-t th{font-weight:600;color:#616161;padding:6px 2px;text-align:center;min-width:30px;border-bottom:1px solid #e3e3e3}
+  .bd-occ-t th span{display:block;font-size:10px;font-weight:500;opacity:.7}
+  .bd-occ-t th.is-today{color:#12A386}.bd-occ-t th.is-we{background:#fafafa}
+  .bd-occ-name{position:sticky;left:0;background:#fff;text-align:left!important;padding:6px 10px!important;min-width:130px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1;border-right:1px solid #e3e3e3}
+  tbody .bd-occ-name{font-weight:600;color:#303030}
+  .bd-occ{height:34px;border-bottom:1px solid #f0f0f0;border-left:1px solid #f5f5f5;padding:0 4px;white-space:nowrap;overflow:visible;font-weight:600;color:#fff;font-size:11px}
+  .bd-occ.is-today{background:rgba(82,217,188,.12)}
+  .bd-occ.is-bk{background:#12A386}.bd-occ.is-req{background:#E8A317}.bd-occ.is-bl{background:#c9c9c9;color:#555}
+  .bd-occ.is-first{border-top-left-radius:8px;border-bottom-left-radius:8px}
+  .bd-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#616161}
+  .bd-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .bd-legend .is-bk{background:#12A386}.bd-legend .is-req{background:#E8A317}.bd-legend .is-bl{background:#c9c9c9}
+  @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}}
+</style>`);
