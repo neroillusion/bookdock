@@ -468,4 +468,6 @@ document.addEventListener('change', async e => {
   const sid = el.dataset && el.dataset.status;
   if (sid) { const r = await api('/api/admin/bookings', { method: 'PATCH', body: JSON.stringify({ id: sid, status: el.value }) }); toast(r.ok ? T.updated : T.failed, !r.ok); }
 });
-boot().catch(() => { $('#view').innerHTML = `<s-section><s-banner tone="critical">${T.fail}</s-banner></s-section>`; });
+// Start after every panel file (wizard.js, workspace.js) has loaded
+const start = () => boot().catch(() => { $('#view').innerHTML = `<s-section><s-banner tone="critical">${T.fail}</s-banner></s-section>`; });
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);

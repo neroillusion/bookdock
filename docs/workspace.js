@@ -42,7 +42,7 @@ const WSL = {
       synced: 'Calendar synced', syncErr: 'Calendar sync error', today: 'today', capacity: n => n + ' people', beds: (b, g) => [b != null && b !== '' ? b + ' bd' : '', g ? g + ' guests' : ''].filter(Boolean).join(' · '),
       moveIn: 'Move-in', moveOut: 'Move-out', months: 'Months', monthly: 'Monthly', perMonth: '/mo', notes: 'Notes',
       offTitle: 'Blocked dates', offAdd: 'Block dates', who: 'Applies to', allRes: 'All', reason: 'Reason', offEmpty: 'Nothing blocked.', ical: 'From synced calendar',
-      bizTitle: 'Your businesses', open: 'Open', todayCount: n => n + ' today', schedSub: 'Hours'
+      bizTitle: 'Your businesses', open: 'Open', todayCount: n => n + ' today', schedSub: 'Hours', breakL: 'Break', dragHint: 'Drag an appointment to move it to another time or team member. Tap an empty time to book it.', moveHint: 'To change the time or the team member, drag the appointment in the schedule.', moved: (t, w) => 'Moved to ' + t + (w ? ' with ' + w : ''), undo: 'Undo', undone: 'Change undone', taken: 'That time is already taken.', notOffered: 'That team member does not offer this service.'
     },
     rates: 'Rates', noRates: 'No rate yet', addRes: { appt: 'Add team member', vehicles: 'Add vehicle', equipment: 'Add item', stays: 'Add property', longterm: 'Add property', venues: 'Add space or table' }
   },
@@ -85,7 +85,7 @@ const WSL = {
       synced: 'Calendario sincronizado', syncErr: 'Error al sincronizar', today: 'hoy', capacity: n => n + ' personas', beds: (b, g) => [b != null && b !== '' ? b + ' cuartos' : '', g ? g + ' huéspedes' : ''].filter(Boolean).join(' · '),
       moveIn: 'Entrada', moveOut: 'Salida', months: 'Meses', monthly: 'Mensual', perMonth: '/mes', notes: 'Notas',
       offTitle: 'Fechas bloqueadas', offAdd: 'Bloquear fechas', who: 'Aplica a', allRes: 'Todos', reason: 'Motivo', offEmpty: 'No hay nada bloqueado.', ical: 'Del calendario sincronizado',
-      bizTitle: 'Tus negocios', open: 'Abrir', todayCount: n => n + ' hoy', schedSub: 'Horario'
+      bizTitle: 'Tus negocios', open: 'Abrir', todayCount: n => n + ' hoy', schedSub: 'Horario', breakL: 'Descanso', dragHint: 'Arrastra una cita para moverla a otra hora o a otro empleado. Toca una hora libre para reservarla.', moveHint: 'Para cambiar la hora o el empleado, arrastra la cita en la agenda.', moved: (t, w) => 'Movida a las ' + t + (w ? ' con ' + w : ''), undo: 'Deshacer', undone: 'Cambio deshecho', taken: 'Esa hora ya está ocupada.', notOffered: 'Ese empleado no ofrece este servicio.'
     },
     rates: 'Tarifas', noRates: 'Sin tarifa todavía', addRes: { appt: 'Añadir empleado', vehicles: 'Añadir vehículo', equipment: 'Añadir artículo', stays: 'Añadir propiedad', longterm: 'Añadir propiedad', venues: 'Añadir espacio o mesa' }
   }
@@ -277,24 +277,137 @@ async function bizCards() {
 async function apptToday(w, v) {
   const day = S.day ? new Date(S.day + 'T00:00:00') : dStart(new Date()), d = wsData(w);
   const [list, month] = await Promise.all([wsBookings(w, day, addD(day, 1)), wsBookings(w, addD(dStart(new Date()), -30), addD(dStart(new Date()), 1))]);
-  const now = new Date(), isToday = sameDay(day, now);
+  const now = new Date(), isToday = sameDay(day, now), t = WSL.t;
   const liveL = list.filter(live), nextA = liveL.filter(b => fromSql(b.start_utc) > now && b.status !== 'solicitud')[0];
-  const rev = liveL.filter(b => b.status !== 'solicitud').reduce((t, b) => t + b.price_cents, 0);
-  const people = d.staff, dow = day.getDay();
-  const reqs = list.filter(b => b.status === 'solicitud');
+  const rev = liveL.filter(b => b.status !== 'solicitud').reduce((x, b) => x + b.price_cents, 0);
+  const people = d.staff, dow = day.getDay(), reqs = list.filter(b => b.status === 'solicitud');
+  const appts = list.filter(b => b.status !== 'solicitud');
+  const mOf = x => x.getHours() * 60 + x.getMinutes();
+  const hrs = people.map(p => S.data.hours.find(x => x.staff_id === p.id && x.dow === dow));
+  const open = hrs.filter(Boolean);
+  let lo = Math.min(...open.map(h => h.open_min), ...appts.map(b => mOf(fromSql(b.start_utc))));
+  let hi = Math.max(...open.map(h => h.close_min), ...appts.map(b => mOf(fromSql(b.start_utc)) + (fromSql(b.end_utc) - fromSql(b.start_utc)) / 6e4));
+  if (!isFinite(lo) || !isFinite(hi)) { lo = 540; hi = 1080; }
+  lo = Math.max(0, Math.floor(lo / 60) * 60); hi = Math.min(1440, Math.ceil(hi / 60) * 60);
+  S.grid = { lo, hi, day: ymd(day), bk: new Map(appts.map(b => [b.id, b])) };
+  const P = PPM, Y = m => (m - lo) * P;
+  const labels = []; for (let m = lo; m <= hi; m += 60) labels.push(`<span class="bd-tl" style="top:${Y(m)}px">${tLabel(m % 1440)}</span>`);
+  const col = (p, h) => {
+    const off = [];
+    if (!h) off.push([lo, hi]); else { if (h.open_min > lo) off.push([lo, h.open_min]); if (h.close_min < hi) off.push([h.close_min, hi]); if (h.break_start != null && h.break_end > h.break_start) off.push([h.break_start, h.break_end, 1]); }
+    const evs = appts.filter(b => b.staff_id === p.id).map(b => {
+      const a = fromSql(b.start_utc), z = fromSql(b.end_utc), m = mOf(a), len = (z - a) / 6e4;
+      const nowCls = isToday && a <= now && z > now ? ' is-now' : '';
+      return `<div class="bd-ev st-${b.status}${nowCls}${DEAD.includes(b.status) ? ' is-dead' : ''}" data-bk="${b.id}" role="button" tabindex="0" aria-label="${esc(b.customer_name)}, ${fT(a)}" style="top:${Y(m)}px;height:${Math.max(len * P - 2, 26)}px">
+        <span class="bd-ev-t">${fT(a)} – ${fT(z)}</span><b>${esc(b.customer_name)}</b><span class="bd-ev-s">${esc(b.service_name)}</span></div>`;
+    }).join('');
+    return `<div class="bd-scol" data-staff="${p.id}">${off.map(([a, z, br]) => `<div class="bd-off${br ? ' is-break' : ''}" style="top:${Y(a)}px;height:${(z - a) * P}px">${br ? t.breakL : ''}</div>`).join('')}${evs}</div>`;
+  };
+  const nowLine = isToday && mOf(now) >= lo && mOf(now) <= hi ? `<div class="bd-now" style="top:${Y(mOf(now))}px"><span>${fT(now)}</span></div>` : '';
   v.innerHTML = `<s-stack gap="base">
     ${kpis([kpi(WSL.k.apptToday, liveL.length), kpi(WSL.k.revToday, money(rev)), kpi(WSL.k.nextAppt, nextA && isToday ? fT(fromSql(nextA.start_utc)) : WSL.k.none, nextA && isToday ? esc(nextA.customer_name) : ''), kpi(WSL.k.noShows, month.filter(b => b.status === 'no_show').length)])}
-    ${reqs.length ? `<s-section heading="${WSL.t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
+    ${reqs.length ? `<s-section heading="${t.requests}">${wsTable(w, reqs)}</s-section>` : ''}
     <s-section><s-stack gap="base">${nav('day', day.toLocaleDateString(T.loc, { weekday: 'long', month: 'long', day: 'numeric' }))}
-      ${people.length ? `<div class="bd-cols">${people.map(p => {
-        const h = S.data.hours.find(x => x.staff_id === p.id && x.dow === dow);
-        const mine = list.filter(b => b.staff_id === p.id && b.status !== 'solicitud');
-        return `<div class="bd-col"><div class="bd-col-h"><s-stack gap="none"><s-text type="strong">${esc(p.name)}</s-text><s-text color="subdued">${h ? `${tLabel(h.open_min)}–${tLabel(h.close_min)}` : WSL.t.dayOff}</s-text></s-stack><s-badge>${mine.filter(live).length}</s-badge></div>
-          ${mine.length ? mine.map(b => { const a = fromSql(b.start_utc), z = fromSql(b.end_utc); return `<div class="bd-card${DEAD.includes(b.status) ? ' is-dead' : ''}${isToday && a <= now && z > now ? ' is-now' : ''}">
-            <div class="bd-card-t">${fT(a)} – ${fT(z)}</div><s-text type="strong">${esc(b.customer_name)}</s-text><s-text color="subdued">${esc(b.service_name)} · ${money(b.price_cents)}</s-text>
-            ${b.customer_phone ? `<s-link href="tel:${esc(b.customer_phone)}">${esc(b.customer_phone)}</s-link>` : ''}${statusSelect(b)}</div>`; }).join('') : `<p class="bd-empty">${h ? WSL.t.noAppts : WSL.t.dayOff}</p>`}</div>`;
-      }).join('')}</div>` : `<s-paragraph color="subdued">${T.res.empty}</s-paragraph>`}</s-stack></s-section></s-stack>`;
+      <s-text color="subdued">${t.dragHint}</s-text>
+      ${people.length ? `<div class="bd-sched" style="--cols:${people.length}">
+        <div class="bd-sched-head"><div class="bd-tcol"></div>${people.map((p, i) => `<div class="bd-sh"><b>${esc(p.name)}</b><span>${hrs[i] ? `${tLabel(hrs[i].open_min)}–${tLabel(hrs[i].close_min)}` : t.dayOff} · ${appts.filter(b => b.staff_id === p.id && live(b)).length}</span></div>`).join('')}</div>
+        <div class="bd-sched-body" style="height:${(hi - lo) * P}px;--q:${15 * P}px;--hr:${60 * P}px"><div class="bd-tcol">${labels.join('')}</div>${people.map((p, i) => col(p, hrs[i])).join('')}${nowLine}</div>
+      </div>` : `<s-paragraph color="subdued">${T.res.empty}</s-paragraph>`}
+      <div id="bd-detail"></div></s-stack></s-section></s-stack>`;
+  if (isToday) { const body = v.querySelector('.bd-sched-body'), wrap = v.querySelector('.bd-sched'); if (body && wrap && nowLine) wrap.scrollTop = Math.max(0, Y(mOf(now)) - 120); }
 }
+const PPM = 1.6;
+
+// Appointment details under the schedule (tap a card)
+function showDetail(b) {
+  const el = document.getElementById('bd-detail'); if (!el || !b) return;
+  const a = fromSql(b.start_utc), z = fromSql(b.end_utc), t = WSL.t;
+  document.querySelectorAll('.bd-ev.is-sel').forEach(x => x.classList.remove('is-sel'));
+  const card = document.querySelector(`.bd-ev[data-bk="${b.id}"]`); if (card) card.classList.add('is-sel');
+  el.innerHTML = `<s-box padding="base" border="base" borderRadius="base"><s-stack gap="small-200">
+    <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base"><s-stack gap="none"><s-text type="strong">${esc(b.customer_name)}</s-text>
+      <s-text color="subdued">${fD(a)} · ${fT(a)} – ${fT(z)} · ${esc(b.staff_name)}</s-text></s-stack>${statusSelect(b)}</s-stack>
+    <s-text>${esc(b.service_name)} · ${money(b.price_cents)}</s-text>
+    <s-stack direction="inline" gap="base">${b.customer_phone ? `<s-link href="tel:${esc(b.customer_phone)}">${esc(b.customer_phone)}</s-link>` : ''}${b.customer_email ? `<s-link href="mailto:${esc(b.customer_email)}">${esc(b.customer_email)}</s-link>` : ''}</s-stack>
+    ${b.notes ? `<s-text color="subdued">${t.notes}: ${esc(b.notes)}</s-text>` : ''}
+    <s-text color="subdued">${t.moveHint}</s-text></s-stack></s-box>`;
+}
+
+async function moveBooking(b, staff, minute, undo) {
+  const day = new Date(S.grid.day + 'T00:00:00'), a = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
+  const r = await api('/api/admin/bookings', { method: 'PATCH', body: JSON.stringify({ id: b.id, start: sqlDate(a), staff }) });
+  if (r.ok) {
+    const who = (resById(staff) || {}).name || '';
+    const back = { staff: b.staff_id, minute: (() => { const x = fromSql(b.start_utc); return x.getHours() * 60 + x.getMinutes(); })() };
+    if (undo) toast(WSL.t.undone);
+    else shopify.toast.show(WSL.t.moved(fT(a), who), { action: WSL.t.undo, onAction: () => moveBooking({ ...b, start_utc: r.start_utc, staff_id: staff }, back.staff, back.minute, true) });
+  } else toast(r.error === 'taken' ? WSL.t.taken : r.error === 'staff' ? WSL.t.notOffered : T.failed, true);
+  render();
+}
+
+// Drag and drop (mouse right away; touch after a short press so the page can still scroll)
+let DR = null, DR_END = 0;
+document.addEventListener('pointerdown', e => {
+  const card = e.target.closest('.bd-ev'); if (!card || !S.grid) return;
+  const b = S.grid.bk.get(card.dataset.bk); if (!b || DEAD.includes(b.status)) return;
+  const r = card.getBoundingClientRect();
+  DR = { card, b, x0: e.clientX, y0: e.clientY, off: e.clientY - r.top, started: false, touch: e.pointerType !== 'mouse', home: card.parentElement, top0: card.style.top };
+  if (!DR.touch) e.preventDefault();   // no text selection while dragging with a mouse
+  if (DR.touch) DR.timer = setTimeout(() => { if (DR && !DR.started) startDrag(); }, 320);
+});
+function startDrag() { DR.started = true; DR.card.classList.add('is-drag'); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} }
+function dropTarget(x, y) {
+  const col = document.elementsFromPoint(x, y).find(el => el.classList && el.classList.contains('bd-scol'));
+  if (!col) return null;
+  const len = (fromSql(DR.b.end_utc) - fromSql(DR.b.start_utc)) / 6e4, rect = col.getBoundingClientRect();
+  let m = S.grid.lo + Math.round((y - DR.off - rect.top) / PPM / 15) * 15;
+  m = Math.max(S.grid.lo, Math.min(S.grid.hi - len, m));
+  return { col, staff: col.dataset.staff, m };
+}
+document.addEventListener('pointermove', e => {
+  if (!DR) return;
+  const dist = Math.hypot(e.clientX - DR.x0, e.clientY - DR.y0);
+  if (!DR.started) { if (DR.touch) { if (dist > 8) { clearTimeout(DR.timer); DR = null; } return; } if (dist < 5) return; startDrag(); }
+  e.preventDefault();
+  const tg = dropTarget(e.clientX, e.clientY); if (!tg) return;
+  if (DR.card.parentElement !== tg.col) tg.col.appendChild(DR.card);
+  DR.card.style.top = (tg.m - S.grid.lo) * PPM + 'px';
+  const len = (fromSql(DR.b.end_utc) - fromSql(DR.b.start_utc)) / 6e4;
+  DR.card.querySelector('.bd-ev-t').textContent = `${tLabel(tg.m)} – ${tLabel(tg.m + len)}`;
+  DR.target = tg;
+}, { passive: false });
+function endDrag(cancel) {
+  if (!DR) return; clearTimeout(DR.timer);
+  const d = DR; DR = null;
+  if (!d.started) return;
+  DR_END = Date.now(); d.card.classList.remove('is-drag');
+  const a = fromSql(d.b.start_utc), m0 = a.getHours() * 60 + a.getMinutes();
+  if (cancel || !d.target || (d.target.staff === d.b.staff_id && d.target.m === m0)) { d.home.appendChild(d.card); d.card.style.top = d.top0; render(); return; }
+  moveBooking(d.b, d.target.staff, d.target.m);
+}
+document.addEventListener('pointerup', () => endDrag(false));
+document.addEventListener('pointercancel', () => endDrag(true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && DR) endDrag(true); });
+// Tap a card for details; tap an empty time to book it
+document.addEventListener('click', e => {
+  if (!S.grid || Date.now() - DR_END < 300) return;
+  const card = e.target.closest('.bd-ev');
+  if (card) return showDetail(S.grid.bk.get(card.dataset.bk));
+  const col = e.target.closest('.bd-scol'); if (!col || e.target.closest('.bd-off.is-break')) return;
+  const rect = col.getBoundingClientRect(), m = S.grid.lo + Math.floor((e.clientY - rect.top) / PPM / 15) * 15;
+  const staff = col.dataset.staff, link = S.data.serviceStaff.find(l => l.staff_id === staff);
+  const day = new Date(S.grid.day + 'T00:00:00');
+  S.nb = { svc: link ? link.service_id : (wsData(curWs()).services[0] || {}).id, res: staff, date: S.grid.day, time: sqlDate(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)) };
+  S.view = 'new'; render();
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('bd-ev') && S.grid) { e.preventDefault(); showDetail(S.grid.bk.get(e.target.dataset.bk)); } });
+// Pre-select the tapped time in "New appointment"
+const _loadSlots = loadSlots;
+loadSlots = async function () {
+  await _loadSlots();
+  const sel = document.getElementById('nb-time');
+  if (S.nb && S.nb.time && sel && [...sel.querySelectorAll('s-option')].some(o => o.getAttribute('value') === S.nb.time)) sel.value = S.nb.time;
+};
 
 // --- Vehicles and equipment: pick-ups, returns and live fleet status
 async function rentToday(w, v) {
@@ -603,7 +716,34 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#616161}
   .bd-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   .bd-legend .is-bk{background:#12A386}.bd-legend .is-req{background:#E8A317}.bd-legend .is-bl{background:#c9c9c9}
+  .bd-sched{max-height:720px;overflow:auto;border:1px solid #e3e3e3;border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch}
+  .bd-sched-head,.bd-sched-body{display:grid;grid-template-columns:70px repeat(var(--cols),minmax(150px,1fr));min-width:calc(70px + var(--cols) * 150px)}
+  .bd-sched-head{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e3e3e3}
+  .bd-sh{padding:8px 10px;border-left:1px solid #eee;display:flex;flex-direction:column;gap:1px;min-width:0}
+  .bd-sh b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd-sh span{font-size:12px;color:#616161}
+  .bd-sched-body{position:relative}
+  .bd-tcol{position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid #eee}
+  .bd-tl{position:absolute;right:6px;transform:translateY(-50%);font-size:10.5px;color:#8a8a8a;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bd-tl:first-child{transform:none}
+  .bd-scol{position:relative;border-left:1px solid #eee;cursor:copy;background-image:repeating-linear-gradient(to bottom,#ececec 0 1px,transparent 1px var(--hr)),repeating-linear-gradient(to bottom,#f6f6f6 0 1px,transparent 1px var(--q))}
+  .bd-off{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#f3f3f3 0 6px,#fafafa 6px 12px);pointer-events:none;font-size:11px;color:#8a8a8a;display:flex;align-items:center;justify-content:center}
+  .bd-off.is-break{pointer-events:auto;cursor:default}
+  .bd-ev{position:absolute;left:4px;right:4px;z-index:2;background:#E9FBF6;border:1px solid #9FE8D6;border-left:4px solid #12A386;border-radius:8px;padding:3px 7px;overflow:hidden;cursor:grab;display:flex;flex-direction:column;font-size:12px;line-height:1.25;touch-action:none;user-select:none;-webkit-user-select:none;transition:box-shadow .12s}
+  .bd-ev:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .bd-ev b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-ev-t{font-weight:700;color:#0d7a64;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-ev-s{color:#4a4a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bd-ev.st-llego,.bd-ev.st-en_servicio,.bd-ev.is-now{background:#0A0A0A;border-color:#0A0A0A;color:#fff}.bd-ev.st-llego .bd-ev-t,.bd-ev.st-en_servicio .bd-ev-t,.bd-ev.is-now .bd-ev-t{color:#52D9BC}.bd-ev.st-llego .bd-ev-s,.bd-ev.st-en_servicio .bd-ev-s,.bd-ev.is-now .bd-ev-s{color:#ddd}
+  .bd-ev.st-completada{background:#f4f4f4;border-color:#ddd;border-left-color:#8a8a8a}.bd-ev.st-completada .bd-ev-t{color:#616161}
+  .bd-ev.st-pendiente_deposito{background:#FFF6E5;border-color:#F5D08A;border-left-color:#E8A317}.bd-ev.st-pendiente_deposito .bd-ev-t{color:#9a6a00}
+  .bd-ev.is-dead{opacity:.45;text-decoration:line-through;cursor:default}
+  .bd-ev.is-sel{outline:2px solid #12A386;outline-offset:1px}
+  .bd-ev.is-drag{z-index:10;cursor:grabbing;box-shadow:0 10px 24px rgba(0,0,0,.25);transform:scale(1.03);opacity:.95;transition:none}
+  .bd-ev:focus-visible{outline:2px solid #12A386;outline-offset:2px}
+  .bd-now{position:absolute;left:70px;right:0;height:0;border-top:2px solid #E5484D;z-index:3;pointer-events:none}
+  .bd-now span{position:absolute;left:-66px;top:-9px;background:#E5484D;color:#fff;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px}
+  #bd-detail:empty{display:none}
   .bd-radio{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid #8a8a8a;margin-top:2px;box-sizing:border-box;background:#fff}
   .bd-radio.is-on{border:6px solid #0A0A0A}
-  @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}}
+  @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}.bd-sched-head,.bd-sched-body{grid-template-columns:54px repeat(var(--cols),minmax(140px,1fr));min-width:calc(54px + var(--cols) * 140px)}.bd-now{left:54px}.bd-now span{left:-52px}.bd-tl{font-size:9.5px;right:4px}.bd-sched{max-height:70vh}}
 </style>`);
