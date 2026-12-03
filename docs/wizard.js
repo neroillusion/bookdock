@@ -4,14 +4,14 @@
 const WZ = {
   en: {
     title: 'Set up BookDock', step: (a, b) => `Step ${a} of ${b}`, next: 'Continue', back: 'Back', finish: 'Finish setup', skip: 'Skip for now', addRow: 'Add another', remove: 'Remove', saving: 'Setting up your business…', done: 'All set!',
-    pickTitle: 'What do you take bookings for?', pickText: 'Choose everything that applies. BookDock walks you through each one. You can add more later.',
+    pickTitle: 'What kind of business do you have?', pickText: 'Choose one. BookDock sets up your dashboard, words and booking page only for that business.',
     groups: { appt: 'Appointments', rent: 'Rentals', stay: 'Stays', venue: 'Venues' },
     types: {
       barber: ['Barbershop', 'Haircuts, fades and beard trims'], salon: ['Hair salon', 'Cuts, color, blowouts and treatments'], nails: ['Nail salon', 'Manicures, pedicures, gel and acrylics'], spa: ['Spa & wellness', 'Massages, facials, waxing and lashes'],
       vehicles: ['Cars & vehicles', 'Cars, jetskis, boats, golf carts, motorcycles'], equipment: ['Equipment & gear', 'Bikes, kayaks, tools, party rentals'],
       stays: ['Short-term stays', 'Houses, apartments and rooms by the night'], longterm: ['Long-term rentals', 'Homes and spaces by the month, with requests'], venues: ['Venues & restaurants', 'Event spaces, studios, tables and courts']
     },
-    pickOne: 'Choose at least one type to continue.',
+    pickOne: 'Choose your type of business to continue.',
     team: { title: 'Your team and hours', text: 'Add the people who take appointments. Each one gets their own calendar and booking link.', name: 'Name', role: 'Role', days: 'Open days', open: 'Opens', close: 'Closes', lunch: 'Break', lunchFrom: 'Break from', lunchTo: 'Break until', none: 'No break' },
     svc: { title: t => `Services for your ${t}`, text: 'We suggested popular services. Keep the ones you offer and adjust the price and length.', name: 'Service', dur: 'Minutes', price: 'Price ($)', use: 'Offer', who: 'Done by' },
     veh: { title: 'Your vehicles', text: 'Add each car, jetski, boat or cart you rent. Customers only see the dates and times that are free.', name: 'Name', kind: 'Type', price: 'Price ($)', unit: 'Charge', pick: 'Pick-up time', ret: 'Return time', dep: 'Deposit (%)', kinds: { car: 'Car', suv: 'SUV / Jeep', jetski: 'Jetski', boat: 'Boat', golf: 'Golf cart', moto: 'Motorcycle / scooter', other: 'Other' } },
@@ -21,18 +21,18 @@ const WZ = {
     venue: { title: 'Your venues and tables', text: 'Add event spaces, studios, courts or tables. Use price 0 for free reservations.', name: 'Space or table', cap: 'Capacity', price: 'Price per hour ($)', minH: 'Minimum hours', req: 'Approve each request' },
     unitOpts: { hour: 'Per hour', day: 'Per day' },
     end: { title: 'Last step: calendars and your store', text: 'Your business is ready. Two things make BookDock work like magic:', cal: 'Connect your calendars', calText: 'See every booking in Google, Outlook or Apple Calendar, and block times from Airbnb, VRBO or Booking.com. Included on every plan.', store: 'Add the booking block to your store', storeText: 'Opens your theme editor with the BookDock block ready to place.', goCal: 'Open Calendars', goStore: 'Add to my store', goDash: 'Go to my dashboard' },
-    rerun: 'Add a business type', rerunText: 'Run the setup again to add appointments, rentals, stays or venues. Nothing you already have is changed.'
+    rerun: 'Your business', rerunText: 'BookDock is set up for this type of business. Your dashboard and booking page only show what this business needs.'
   },
   es: {
     title: 'Configura BookDock', step: (a, b) => `Paso ${a} de ${b}`, next: 'Continuar', back: 'Atrás', finish: 'Terminar', skip: 'Saltar por ahora', addRow: 'Añadir otro', remove: 'Quitar', saving: 'Configurando tu negocio…', done: '¡Listo!',
-    pickTitle: '¿Para qué recibes reservas?', pickText: 'Escoge todo lo que aplique. BookDock te guía en cada uno. Puedes añadir más después.',
+    pickTitle: '¿Qué tipo de negocio tienes?', pickText: 'Escoge uno. BookDock prepara tu panel, las palabras y tu página de reservas solo para ese negocio.',
     groups: { appt: 'Citas', rent: 'Alquileres', stay: 'Estadías', venue: 'Espacios' },
     types: {
       barber: ['Barbería', 'Cortes, fades y barba'], salon: ['Salón de belleza', 'Cortes, color, blower y tratamientos'], nails: ['Salón de uñas', 'Manicura, pedicura, gel y acrílico'], spa: ['Spa y bienestar', 'Masajes, faciales, depilación y pestañas'],
       vehicles: ['Autos y vehículos', 'Autos, jetskis, botes, carritos de golf, motoras'], equipment: ['Equipos', 'Bicicletas, kayaks, herramientas, alquiler para fiestas'],
       stays: ['Alquiler a corto plazo', 'Casas, apartamentos y cuartos por noche'], longterm: ['Alquiler a largo plazo', 'Casas y espacios por mes, con solicitud'], venues: ['Locales y restaurantes', 'Salones de eventos, estudios, mesas y canchas']
     },
-    pickOne: 'Escoge al menos un tipo para continuar.',
+    pickOne: 'Escoge tu tipo de negocio para continuar.',
     team: { title: 'Tu equipo y horario', text: 'Añade a las personas que atienden citas. Cada una tiene su propio calendario y enlace de reservas.', name: 'Nombre', role: 'Rol', days: 'Días abiertos', open: 'Abre', close: 'Cierra', lunch: 'Descanso', lunchFrom: 'Descanso desde', lunchTo: 'Descanso hasta', none: 'Sin descanso' },
     svc: { title: t => `Servicios de tu ${t.toLowerCase()}`, text: 'Te sugerimos los servicios más comunes. Deja los que ofreces y ajusta el precio y la duración.', name: 'Servicio', dur: 'Minutos', price: 'Precio ($)', use: 'Ofrecer', who: 'Lo hace' },
     veh: { title: 'Tus vehículos', text: 'Añade cada auto, jetski, bote o carrito que alquilas. El cliente solo ve las fechas y horas libres.', name: 'Nombre', kind: 'Tipo', price: 'Precio ($)', unit: 'Cobro', pick: 'Hora de recogido', ret: 'Hora de entrega', dep: 'Depósito (%)', kinds: { car: 'Auto', suv: 'SUV / Jeep', jetski: 'Jetski', boat: 'Bote', golf: 'Carrito de golf', moto: 'Motora / scooter', other: 'Otro' } },
@@ -42,7 +42,7 @@ const WZ = {
     venue: { title: 'Tus locales y mesas', text: 'Añade salones de eventos, estudios, canchas o mesas. Usa precio 0 para reservas gratis.', name: 'Espacio o mesa', cap: 'Capacidad', price: 'Precio por hora ($)', minH: 'Mínimo de horas', req: 'Aprobar cada solicitud' },
     unitOpts: { hour: 'Por hora', day: 'Por día' },
     end: { title: 'Último paso: calendarios y tu tienda', text: 'Tu negocio está listo. Dos cosas hacen que BookDock funcione de maravilla:', cal: 'Conecta tus calendarios', calText: 'Mira cada reserva en Google, Outlook o Apple Calendar, y bloquea horas desde Airbnb, VRBO o Booking.com. Incluido en todos los planes.', store: 'Añade el bloque de reservas a tu tienda', storeText: 'Abre tu editor de temas con el bloque de BookDock listo para colocar.', goCal: 'Abrir Calendarios', goStore: 'Añadir a mi tienda', goDash: 'Ir a mi panel' },
-    rerun: 'Añadir un tipo de negocio', rerunText: 'Corre la configuración otra vez para añadir citas, alquileres, estadías o espacios. No se cambia nada de lo que ya tienes.'
+    rerun: 'Tu negocio', rerunText: 'BookDock está preparado para este tipo de negocio. Tu panel y tu página de reservas solo muestran lo que este negocio necesita.'
   }
 }[LANG];
 
@@ -92,7 +92,7 @@ function renderWizard() {
       ${Object.entries(groups).map(([g, ks]) => `<s-stack gap="small-200"><s-text type="strong">${WZ.groups[g]}</s-text>
         <s-grid gridTemplateColumns="repeat(auto-fill, minmax(230px, 1fr))" gap="base">
         ${ks.map(k => `<s-clickable data-act="wz-type" data-k="${k}" border="base" borderRadius="base" padding="base" background="${S.wiz.types.includes(k) ? 'subdued' : 'base'}">
-          <s-stack direction="inline" gap="small-200" alignItems="start"><s-checkbox id="wzt-${k}" label="" labelAccessibilityVisibility="exclusive" ${S.wiz.types.includes(k) ? 'checked' : ''}></s-checkbox>
+          <s-stack direction="inline" gap="small-200" alignItems="start"><span class="bd-radio${S.wiz.types.includes(k) ? ' is-on' : ''}" aria-hidden="true"></span>
           <s-stack gap="none"><s-text type="strong">${WZ.types[k][0]}</s-text><s-text color="subdued">${WZ.types[k][1]}</s-text></s-stack></s-stack></s-clickable>`).join('')}
         </s-grid></s-stack>`).join('')}
       ${navBtns(false)}`;
@@ -277,8 +277,7 @@ async function wizFinish() {
       if (r.ok) await post('/api/admin/services', { name: v.name + (ES ? ' · por hora' : ' · hourly'), category: WZ.types.venues[0], pricing_unit: 'hour', duration_min: 60 * (v.minH || 1), min_units: v.minH || 1, max_units: 12, mode: o.req ? 'request' : 'instant', price_cents: Math.round((v.price || 0) * 100), staff: [r.id] });
     }
   }
-  const prev = (() => { try { return JSON.parse((S.data.shop || {}).business_types || '[]'); } catch (e) { return []; } })();
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ business_types: [...new Set([...prev, ...t])], business_type: t.length > 1 ? 'mixed' : (APPT.includes(t[0]) ? 'appointments' : (['vehicles', 'equipment'].includes(t[0]) ? 'rentals' : (['stays', 'longterm'].includes(t[0]) ? 'stays' : 'mixed'))), onboarded: true }) });
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ business_types: [t[0]], business_type: APPT.includes(t[0]) ? 'appointments' : (['vehicles', 'equipment'].includes(t[0]) ? 'rentals' : (['stays', 'longterm'].includes(t[0]) ? 'stays' : 'venues')), onboarded: true }) });
   if (fail.includes('plan_limit')) toast(T.res.limit, true); else toast(WZ.done);
   S.data = await api('/api/admin/data');
   S.wiz.i = wizSteps().length - 1; renderWizard();
@@ -288,8 +287,7 @@ async function wizardClick(el) {
   const act = el.dataset.act;
   if (!act || !act.startsWith('wz-')) return false;
   if (act === 'wz-type') {
-    const k = el.dataset.k, i = S.wiz.types.indexOf(k);
-    if (i >= 0) S.wiz.types.splice(i, 1); else S.wiz.types.push(k);
+    S.wiz.types = [el.dataset.k]; S.wiz.data = {};
     renderWizard(); return true;
   }
   if (act === 'wz-add') { wizCollect(); const key = el.dataset.key; (S.wiz.data[key] = S.wiz.data[key] || []).push(key.startsWith('svc_') ? { name: '', dur: 30, price: 0, use: true } : BLANK[key]()); renderWizard(); return true; }

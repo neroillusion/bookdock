@@ -4,7 +4,7 @@
 
 const WSL = {
   en: {
-    all: 'All businesses', appt: 'Appointments', switchLabel: 'Business',
+    all: 'All businesses', appt: 'Appointments', switchLabel: 'Business', change: 'Change type of business', chooseTitle: 'What kind of business is this?', chooseText: 'BookDock works for one type of business at a time, so your dashboard and booking page only show what you need. Choose yours.', changeWarn: 'Your dashboard and booking page will switch to the new type. What you created for the other type is kept but hidden.', cancel: 'Cancel',
     menu: {
       common: { home: 'Overview', bookings: 'Bookings', offers: 'Services & rates', resources: 'Team & resources', calendars: 'Calendars', off: 'Time off', settings: 'Settings' },
       appt: { today: 'Today', list: 'Appointments', offers: 'Services', resources: 'Team', clients: 'Clients', off: 'Time off' },
@@ -47,7 +47,7 @@ const WSL = {
     rates: 'Rates', noRates: 'No rate yet', addRes: { appt: 'Add team member', vehicles: 'Add vehicle', equipment: 'Add item', stays: 'Add property', longterm: 'Add property', venues: 'Add space or table' }
   },
   es: {
-    all: 'Todos los negocios', appt: 'Citas', switchLabel: 'Negocio',
+    all: 'Todos los negocios', appt: 'Citas', switchLabel: 'Negocio', change: 'Cambiar tipo de negocio', chooseTitle: '¿Qué tipo de negocio es este?', chooseText: 'BookDock trabaja con un tipo de negocio a la vez, así tu panel y tu página de reservas solo muestran lo que necesitas. Escoge el tuyo.', changeWarn: 'Tu panel y tu página de reservas cambian al nuevo tipo. Lo que creaste para el otro tipo se guarda, pero no se muestra.', cancel: 'Cancelar',
     menu: {
       common: { home: 'Resumen', bookings: 'Reservas', offers: 'Servicios y tarifas', resources: 'Equipo y recursos', calendars: 'Calendarios', off: 'Días libres', settings: 'Ajustes' },
       appt: { today: 'Hoy', list: 'Citas', offers: 'Servicios', resources: 'Equipo', clients: 'Clientes', off: 'Días libres' },
@@ -123,7 +123,11 @@ function wsOfStaff(r) {
   if (!out.size) out.add(det.ws === 'longterm' ? 'longterm' : 'stays');
   return [...out];
 }
-function workspaces() {
+const typeToWs = t => (WS_APPT.includes(t) ? 'appt' : t);
+function bizType() { const t = shopTypes(); return t.length === 1 && WZ.types[t[0]] ? t[0] : null; }
+function workspaces() { const t = bizType(); return t ? [typeToWs(t)] : []; }
+function bizName() { const t = bizType(); return t ? WZ.types[t][0] : ''; }
+function _unusedWorkspaces() {
   const set = new Set();
   shopTypes().forEach(t => set.add(WS_APPT.includes(t) ? 'appt' : t));
   S.data.services.forEach(s => set.add(wsOfService(s)));
@@ -137,6 +141,7 @@ function wsLabel(w) {
 }
 function curWs() {
   const list = workspaces();
+  if (list.length) return (S.ws = list[0]);
   if (!list.length) return (S.ws = 'all');
   const ok = w => (w === 'all' && list.length > 1) || list.includes(w);
   if (S.ws && ok(S.ws)) return S.ws;
@@ -210,20 +215,19 @@ function nav(prefix, label) {
 
 // ---------- switcher + menu ----------
 renderTabs = function () {
-  if (S.view === 'wizard' || !S.data) { $('#tabs').innerHTML = ''; return; }
-  const list = workspaces(), w = curWs();
-  const options = list.length > 1 ? ['all', ...list] : [];
-  $('#tabs').innerHTML = `${options.length ? `<div class="bd-ws" role="tablist" aria-label="${WSL.switchLabel}">${options.map(k =>
-      `<button type="button" role="tab" class="bd-ws-btn" data-act="ws" data-k="${k}" aria-selected="${k === w}">${esc(wsLabel(k))}</button>`).join('')}</div>` : ''}
-    <div class="bd-menu">${WS_MENU[w].map(k => `<s-button data-act="tab" data-k="${k}" variant="${S.view === k ? 'secondary' : 'tertiary'}" ${S.view === k ? 'aria-current="page"' : ''}>${esc(mLabel(w, k))}</s-button>`).join('')}
+  if (S.view === 'wizard' || S.view === 'choose' || !S.data || !bizType()) { $('#tabs').innerHTML = ''; return; }
+  const w = curWs();
+  const pg = $('#page'); if (pg) pg.setAttribute('heading', 'BookDock · ' + bizName());
+  $('#tabs').innerHTML = `<div class="bd-menu">${WS_MENU[w].map(k => `<s-button data-act="tab" data-k="${k}" variant="${S.view === k ? 'secondary' : 'tertiary'}" ${S.view === k ? 'aria-current="page"' : ''}>${esc(mLabel(w, k))}</s-button>`).join('')}
     <s-badge tone="info">${esc(S.planLabel)}</s-badge></div>`;
-  const pa = $('#pa'); if (pa) pa.textContent = WSL.pa[w] || T.newBooking;
+  const pa = $('#pa'); if (pa) { pa.textContent = WSL.pa[w] || T.newBooking; pa.hidden = false; }
 };
 
 // ---------- views ----------
 const _render = render;
 render = async function () {
   if (S.view === 'wizard' || !S.data) return _render();
+  if (!bizType() || S.view === 'choose') return chooseBusiness(!!bizType());
   const w = curWs();
   if (S.view !== 'new' && !WS_MENU[w].includes(S.view)) S.view = WS_MENU[w][0];
   // New items come preset for this business
@@ -500,11 +504,45 @@ async function offView(w, v) {
       </s-table-body></s-table>` : `<s-paragraph color="subdued">${t.offEmpty}</s-paragraph>`}</s-section></s-stack>`;
 }
 
+// ---------- choose the one business (first time, or to change it) ----------
+function chooseBusiness(canCancel) {
+  S.view = 'choose'; S.edit = null;
+  $('#tabs').innerHTML = ''; $('#pa').hidden = true;
+  const pg = $('#page'); if (pg) pg.setAttribute('heading', 'BookDock');
+  const cur = bizType(), groups = {};
+  for (const k of ORDER) (groups[GROUP[k]] = groups[GROUP[k]] || []).push(k);
+  $('#view').innerHTML = `<s-section heading="${WSL.chooseTitle}"><s-stack gap="large">
+    <s-paragraph color="subdued">${WSL.chooseText}</s-paragraph>
+    ${canCancel ? `<s-banner tone="warning">${WSL.changeWarn}</s-banner>` : ''}
+    ${Object.entries(groups).map(([g, ks]) => `<s-stack gap="small-200"><s-text type="strong">${WZ.groups[g]}</s-text>
+      <s-grid gridTemplateColumns="repeat(auto-fill, minmax(230px, 1fr))" gap="base">
+      ${ks.map(k => `<s-clickable data-act="biz-pick" data-k="${k}" border="base" borderRadius="base" padding="base" background="${k === cur ? 'subdued' : 'base'}">
+        <s-stack direction="inline" gap="small-200" alignItems="start"><span class="bd-radio${k === cur ? ' is-on' : ''}" aria-hidden="true"></span>
+        <s-stack gap="none"><s-text type="strong">${WZ.types[k][0]}</s-text><s-text color="subdued">${WZ.types[k][1]}</s-text></s-stack></s-stack></s-clickable>`).join('')}
+      </s-grid></s-stack>`).join('')}
+    ${canCancel ? `<s-stack direction="inline"><s-button data-act="biz-cancel">${WSL.cancel}</s-button></s-stack>` : ''}</s-stack></s-section>`;
+}
+async function pickBusiness(k) {
+  const bt = WS_APPT.includes(k) ? 'appointments' : ['vehicles', 'equipment'].includes(k) ? 'rentals' : ['stays', 'longterm'].includes(k) ? 'stays' : 'venues';
+  const r = await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ business_types: [k], business_type: bt, onboarded: true }) });
+  if (!r.ok) return toast(T.failed, true);
+  S.data.shop = { ...(S.data.shop || {}), business_types: JSON.stringify([k]), business_type: bt, onboarded: 1 };
+  S.ws = null; S.day = S.occ = S.wk = null; S.range = null;
+  const w = curWs(), d = wsData(w);
+  if (!d.staff.length && !d.services.length) {   // nothing for this business yet: guided setup only for it
+    startWizard(true); S.wiz.types = [k]; S.wiz.i = 1; renderWizard(); return;
+  }
+  S.view = WS_MENU[w][0]; toast(T.saved); render();
+}
+
 // ---------- events for the new screens ----------
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
   const shift = (key, days) => { const base = S[key] ? new Date(S[key] + 'T00:00:00') : dStart(new Date()); S[key] = days === 0 ? null : ymd(addD(base, days)); render(); };
+  if (a === 'biz-pick') return pickBusiness(el.dataset.k);
+  if (a === 'biz-change') return chooseBusiness(true);
+  if (a === 'biz-cancel') { S.view = WS_MENU[curWs()][0]; return render(); }
   if (a === 'ws') { S.ws = el.dataset.k; try { localStorage.setItem('bd-ws:' + S.shop, S.ws); } catch (err) {} S.view = WS_MENU[S.ws][0]; S.edit = null; S.nb = null; window.scrollTo(0, 0); return render(); }
   if (a === 'day-prev') return shift('day', -1); if (a === 'day-next') return shift('day', 1); if (a === 'day-today') return shift('day', 0);
   if (a === 'occ-prev') return shift('occ', -14); if (a === 'occ-next') return shift('occ', 14); if (a === 'occ-today') return shift('occ', 0);
@@ -565,5 +603,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .bd-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#616161}
   .bd-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   .bd-legend .is-bk{background:#12A386}.bd-legend .is-req{background:#E8A317}.bd-legend .is-bl{background:#c9c9c9}
+  .bd-radio{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid #8a8a8a;margin-top:2px;box-sizing:border-box;background:#fff}
+  .bd-radio.is-on{border:6px solid #0A0A0A}
   @media (max-width:600px){.bd-cols{grid-template-columns:1fr}.bd-kpi{font-size:20px}}
 </style>`);
