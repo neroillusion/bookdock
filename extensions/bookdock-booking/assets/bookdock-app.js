@@ -144,20 +144,21 @@
     }
     function viewDone() {
       var d = st.done;
-      return '<div class="bd-done">' + I.ok + '<h3>' + (d.request ? t.okReqT : t.okT) + '</h3><p>' + (d.request ? t.okReqD : t.okD) + '</p>' + d.sum +
+      return '<div class="bd-done">' + I.ok + '<h3>' + (d.request ? (st.words && /plic/.test(st.words[6]) ? st.words[6] : t.okReqT) : (st.words ? st.words[6] : t.okT)) + '</h3><p>' + (d.request ? t.okReqD : t.okD) + '</p>' + d.sum +
         (d.ics ? '<a class="bd-btn is-ghost" download="booking.ics" href="' + d.ics + '">' + t.addCal + '</a>' : '') + '<button type="button" class="bd-link" data-bd="again">' + t.again + '</button></div>';
     }
 
     function render() {
       var s = svc(), all = steps(), idx = all.indexOf(st.step);
-      var titles = { svc: t.svc, who: t.who, when: isRange() ? t.dates : t.when, details: t.review, done: '' };
+      var wd = st.words;
+      var titles = { svc: wd ? wd[3] : t.svc, who: wd ? wd[4] : t.who, when: isRange() ? t.dates : t.when, details: t.review, done: '' };
       title.textContent = titles[st.step] || '';
       bar.style.width = st.step === 'done' ? '100%' : (Math.max(1, idx + 1) / all.length * 100) + '%';
       sheet.querySelector('[data-bd="back"]').style.visibility = st.step === 'svc' || st.step === 'done' ? 'hidden' : 'visible';
       main.innerHTML = st.step === 'svc' ? viewSvc() : st.step === 'who' ? viewWho() : st.step === 'when' ? viewWhen() : st.step === 'details' ? viewDetails() : viewDone();
       // Sticky footer: running total + main action
       var ready = st.step === 'when' && (isRange() ? (s.unit === 'month' ? st.rangeA && st.quote && st.quote.available : st.rangeA && st.rangeB && st.quote && st.quote.available) : st.slot);
-      var cta = st.step === 'details' ? (s.mode === 'request' ? t.req : (s.deposit > 0 ? t.pay : t.book)) : t.cont;
+      var cta = st.step === 'details' ? (s.mode === 'request' ? (st.words && /plic/.test(st.words[5]) ? st.words[5] : t.req) : (s.deposit > 0 ? t.pay : (st.words ? st.words[5] : t.book))) : t.cont;
       if (st.step === 'when' || st.step === 'details') {
         foot.innerHTML = '<div class="bd-foot-sum"><small>' + esc(s.name) + '</small><b>' + money(total()) + (isRange() && units() ? ' <small>· ' + plural(units(), s.unit) + '</small>' : '') + '</b></div><button type="button" class="bd-btn" data-bd="next"' + (st.step === 'when' && !ready || st.busy ? ' disabled' : '') + '>' + (st.busy ? t.loading : cta) + '</button>';
         foot.hidden = false;
@@ -227,7 +228,7 @@
     });
 
     main.innerHTML = '<div class="bd-skel"></div>'; render();
-    get('/api/public/services').then(function (r) { st.services = r.services || []; render(); }).catch(function () { main.innerHTML = '<p class="bd-alert">' + t.errNet + '</p>'; });
+    (window.BookDockServices ? window.BookDockServices(api, shop) : get('/api/public/services')).then(function (r) { st.services = r.services || []; st.words = window.BookDockWords ? window.BookDockWords(lang, r.business) : null; render(); }).catch(function () { main.innerHTML = '<p class="bd-alert">' + t.errNet + '</p>'; });
   }
 
   window.BookDock = { open: open };
