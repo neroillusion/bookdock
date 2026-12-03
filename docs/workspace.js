@@ -863,24 +863,42 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   };
 })();
 
-// 3) Tabs keep their scroll position and the selected tab is always visible.
+// 3) Tabs on top that always fit: the ones that fit stay visible, the rest go to "More". The open tab is always shown.
 (function () {
+  const MORE = LANG === 'es' ? 'Más' : 'More';
   const _rt = renderTabs;
   renderTabs = function () {
-    const old = document.querySelector('#tabs .bd-menu'), x = old ? old.scrollLeft : 0;
     _rt();
-    const m = document.querySelector('#tabs .bd-menu');
-    if (!m) return;
-    m.scrollLeft = x;
-    const cur = m.querySelector('[aria-current="page"]');
-    if (cur) {
-      const l = cur.offsetLeft, r = l + cur.offsetWidth;
-      if (l < m.scrollLeft + 8) m.scrollTo({ left: Math.max(0, l - 24), behavior: 'smooth' });
-      else if (r > m.scrollLeft + m.clientWidth - 8) m.scrollTo({ left: r - m.clientWidth + 24, behavior: 'smooth' });
-    }
-    const edge = () => { m.classList.toggle('is-start', m.scrollLeft < 4); m.classList.toggle('is-end', m.scrollLeft + m.clientWidth >= m.scrollWidth - 4); };
-    m.addEventListener('scroll', edge, { passive: true }); edge();
+    const host = $('#tabs');
+    if (!host.querySelector('.bd-menu')) return;
+    const w = curWs();
+    host.innerHTML = `<div class="bd-tabs" role="tablist" aria-label="BookDock">${WS_MENU[w].map(k => `<button type="button" role="tab" class="bd-tab" data-act="tab" data-k="${k}" aria-selected="${S.view === k}">${esc(mLabel(w, k))}</button>`).join('')}<div class="bd-more" hidden><button type="button" class="bd-tab bd-more-btn" data-more aria-haspopup="menu" aria-expanded="false">${MORE}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="bd-more-menu" role="menu" hidden></div></div></div>`;
+    fitTabs();
   };
+  function fitTabs() {
+    const bar = document.querySelector('#tabs .bd-tabs'); if (!bar) return;
+    const tabs = [...bar.querySelectorAll('.bd-tab[data-k]')], more = bar.querySelector('.bd-more'), btn = more.querySelector('.bd-more-btn'), menu = more.querySelector('.bd-more-menu');
+    tabs.forEach(t => { t.hidden = false; }); more.hidden = true; menu.hidden = true; menu.innerHTML = ''; btn.setAttribute('aria-expanded', 'false');
+    const edge = () => bar.getBoundingClientRect().right - 4;
+    const fits = () => [...bar.children].filter(c => !c.hidden).every(c => c.getBoundingClientRect().right <= edge() + 0.5);
+    if (fits()) return;
+    more.hidden = false;
+    const active = tabs.find(t => t.getAttribute('aria-selected') === 'true'), out = [];
+    for (let i = tabs.length - 1; i >= 0 && !fits(); i--) { if (tabs[i] === active) continue; tabs[i].hidden = true; out.unshift(tabs[i]); }
+    menu.innerHTML = out.map(t => `<button type="button" role="menuitem" class="bd-more-item" data-act="tab" data-k="${t.dataset.k}">${esc(t.textContent)}</button>`).join('');
+  }
+  let raf = 0;
+  const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitTabs); };
+  window.addEventListener('resize', refit);
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(document.documentElement);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+  const close = () => document.querySelectorAll('#tabs .bd-more-menu').forEach(m => { m.hidden = true; const b = m.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false'); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-more]');
+    if (b) { const m = b.nextElementSibling, open = m.hidden; close(); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { const f = m.querySelector('button'); if (f) f.focus(); } return; }
+    if (!e.target.closest('.bd-more-menu')) close();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 })();
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -892,13 +910,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #tabs{position:sticky;top:0;z-index:30;background:#F1F1F1;padding-top:6px;min-width:0;max-width:100%}
   #tabs .bd-menu{max-width:100%;min-width:0}
   #view{min-width:0;max-width:100%}
-  .bd-menu{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;padding-bottom:10px;
-    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%);
-            mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 28px),transparent 100%)}
-  .bd-menu.is-start{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent 100%)}
-  .bd-menu.is-start.is-end,.bd-menu.is-end:not(.is-start){-webkit-mask-image:none;mask-image:none}
-  .bd-menu.is-end:not(.is-start){-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px);mask-image:linear-gradient(90deg,transparent 0,#000 18px)}
-  .bd-menu>*{scroll-snap-align:start}
+  #tabs{padding-bottom:10px}
+  .bd-tabs{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:4px;background:#fff;border:1px solid #e3e3e3;border-radius:12px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+  .bd-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:13px;font-weight:600;line-height:1;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#4a4a4a;cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none;transition:background .12s,color .12s}
+  .bd-tab:hover{background:#f1f1f1;color:#0A0A0A}
+  .bd-tab[aria-selected=true]{background:#0A0A0A;color:#fff}
+  .bd-tab:focus-visible,.bd-more-item:focus-visible{outline:2px solid #12A386;outline-offset:1px}
+  .bd-more{position:relative;margin-left:auto;flex:0 0 auto}
+  .bd-more-btn[aria-expanded=true]{background:#f1f1f1;color:#0A0A0A}
+  .bd-more-btn svg{transition:transform .15s}.bd-more-btn[aria-expanded=true] svg{transform:rotate(180deg)}
+  .bd-more-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:40;min-width:190px;background:#fff;border:1px solid #e3e3e3;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:6px;display:flex;flex-direction:column;gap:2px}
+  .bd-more-menu[hidden]{display:none}
+  .bd-more-item{font:inherit;font-size:14px;font-weight:600;text-align:left;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:#303030;cursor:pointer}
+  .bd-more-item:hover{background:#f1f1f1}
   .bd-col{background:#fff;border:1px solid #e3e3e3}
   .bd-occ-wrap,.bd-sched{background:#fff}
   @media (max-width:600px){
