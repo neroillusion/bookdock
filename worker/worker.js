@@ -480,6 +480,18 @@ async function publicApi(req, env, url) {
       db.prepare('SELECT id, name, category, duration_min, price_cents, deposit_pct, pricing_unit, min_units, max_units, mode, description FROM services WHERE shop = ? AND active = 1 AND online = 1 ORDER BY category, name').bind(shop),
       db.prepare('SELECT ss.service_id, st.id, st.name, st.kind FROM service_staff ss JOIN staff st ON st.id = ss.staff_id JOIN services s ON s.id = ss.service_id WHERE s.shop = ? AND st.active = 1').bind(shop)
     ]);
+    // One business per shop: the booking page only shows services for the type of business chosen in the app
+    const shopRow = await db.prepare('SELECT business_types FROM shops WHERE shop = ?').bind(shop).first();
+    let btypes = []; try { btypes = JSON.parse((shopRow && shopRow.business_types) || '[]') || []; } catch (e) {}
+    const want = btypes.length === 1 ? (['barber', 'salon', 'nails', 'spa'].includes(btypes[0]) ? 'appt' : btypes[0]) : null;
+    const wsOf = s => {
+      const u = s.pricing_unit || 'fixed';
+      if (u === 'month') return 'longterm';
+      if (u === 'night') return 'stays';
+      const k = (links.results.find(l => l.service_id === s.id) || {}).kind || 'person';
+      return { vehicle: 'vehicles', equipment: 'equipment', space: 'venues', property: 'stays' }[k] || 'appt';
+    };
+    if (want) svc.results = svc.results.filter(s => wsOf(s) === want);
     return json({ ok: true, services: svc.results.map(s => ({ id: s.id, name: s.name, category: s.category, duration: s.duration_min, price: (s.price_cents / 100).toFixed(2), deposit: s.deposit_pct, unit: s.pricing_unit || 'fixed', min: s.min_units || 1, max: s.max_units || null, mode: s.mode || 'instant', desc: s.description || '', staff: links.results.filter(l => l.service_id === s.id).map(l => ({ id: l.id, name: l.name, kind: l.kind || 'person' })) })) });
   }
 
